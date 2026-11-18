@@ -35,3 +35,10 @@ model:
   vqc_qubits: 8
   vqc_layers: 2
 
+training:
+  epochs: 45
+  batch_size: 32
+  lr: 0.0015
+  weight_decay: 0.0005
+  curriculum_max_drop: 0.55
+
