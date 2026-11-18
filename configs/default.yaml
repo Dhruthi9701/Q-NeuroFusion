@@ -1,0 +1,5 @@
+project:
+  name: "Q-NeuroFusion-v2"
+  seed: 42
+  n_splits: 5
+
