@@ -1,0 +1,54 @@
+{
+  "schema_version": "2.0",
+  "description": "Cross-cohort variable harmonization map across Western (OASIS-2/3/4, ADNI/TADPOLE, NACC) and Indian (LASI-DAD Wave 1-2) longitudinal cohorts.",
+  "modalities": {
+    "mri": {
+      "canonical_features": [
+        "nwbv",
+        "etiv",
+        "asf",
+        "hippocampus_norm",
+        "entorhinal_thick",
+        "ventricles_norm"
+      ],
+      "cohort_mappings": {
+        "oasis2": [
+          "nWBV",
+          "eTIV",
+          "ASF"
+        ],
+        "oasis3": [
+          "IntraCranialVol",
+          "TotalGrayVol",
+          "Left-Hippocampus",
+          "Right-Hippocampus",
+          "lh_entorhinal_thickness",
+          "Left-Lateral-Ventricle"
+        ],
+        "tadpole": [
+          "WholeBrain",
+          "ICV",
+          "Hippocampus",
+          "Entorhinal",
+          "Ventricles",
+          "MidTemp"
+        ],
+        "nacc": [
+          "NACCBV",
+          "NACCICV",
+          "NACCHIPP",
+          "ENTM",
+          "NACCVENT"
+        ],
+        "lasidad_mri": [
+          "TotalBrainVol",
+          "ICV",
+          "HippocampalVol",
+          "EntorhinalThickness",
+          "VentricularVol",
+          "WMH_Vol"
+        ]
+      }
+    }
+  }
+}
