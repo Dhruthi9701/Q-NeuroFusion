@@ -3,3 +3,20 @@ project:
   seed: 42
   n_splits: 5
 
+modalities:
+  mri:
+    dim: 6
+    description: "Normalized regional/global FreeSurfer structural MRI volumetrics"
+  fluid:
+    dim: 4
+    description: "Plasma/CSF biomarkers (p-tau217/181, Abeta42/40, NfL, GFAP)"
+  genetics:
+    dim: 2
+    description: "APOE e4 allele dosage and polygenic risk proxy"
+  cognitive:
+    dim: 4
+    description: "Longitudinal neuropsychology (CDR, MMSE, episodic memory, executive)"
+  vascular_demo:
+    dim: 6
+    description: "Age, sex, education/literacy years, SES, hypertension, diabetes/BMI"
+
