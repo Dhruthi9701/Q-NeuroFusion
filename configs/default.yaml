@@ -20,3 +20,18 @@ modalities:
     dim: 6
     description: "Age, sex, education/literacy years, SES, hypertension, diabetes/BMI"
 
+model:
+  shared_dim: 24
+  specific_dim: 24
+  token_dim: 32
+  num_heads: 4
+  tcn_channels: 32
+  tcn_dilations: [1, 2, 4]
+  dropout: 0.15
+  jsd_weight: 0.10
+  coral_weight: 0.05
+  fusion_type: "cross_attn"   # Options: cross_attn | mps | vqc
+  mps_bond_dim: 8
+  vqc_qubits: 8
+  vqc_layers: 2
+
