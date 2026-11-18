@@ -49,6 +49,36 @@
           "WMH_Vol"
         ]
       }
+    },
+    "fluid": {
+      "canonical_features": [
+        "ptau",
+        "abeta_ratio",
+        "nfl",
+        "gfap"
+      ],
+      "cohort_mappings": {
+        "oasis2": [],
+        "oasis3": [
+          "CSF_ptau",
+          "CSF_Abeta42"
+        ],
+        "tadpole": [
+          "PTAU_UPENNBIOMK9_04_19_17",
+          "ABETA_UPENNBIOMK9_04_19_17",
+          "PLASMANFL"
+        ],
+        "nacc": [
+          "CSFPTAU",
+          "CSFABETA"
+        ],
+        "lasidad": [
+          "r2ptau181",
+          "r2ab4240_ratio",
+          "r2nfl",
+          "r2gfap"
+        ]
+      }
     }
   }
 }
