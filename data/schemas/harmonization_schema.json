@@ -79,6 +79,28 @@
           "r2gfap"
         ]
       }
+    },
+    "genetics": {
+      "canonical_features": [
+        "apoe_e4_count",
+        "prs_zscore"
+      ],
+      "cohort_mappings": {
+        "oasis2": [],
+        "oasis3": [
+          "APOE"
+        ],
+        "tadpole": [
+          "APOE4"
+        ],
+        "nacc": [
+          "NACCNE4S"
+        ],
+        "lasidad": [
+          "apoe_e4_dosage",
+          "ad_prs_indian"
+        ]
+      }
     }
   }
 }
