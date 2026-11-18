@@ -1,0 +1,31 @@
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Python cache & build
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# DUA-protected raw & large processed datasets (never commit raw clinical data!)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+
+# Checkpoints & local binary bundles
+outputs/checkpoints/
+outputs/models/*.pkl
+*.pt
+*.pth
+*.onnx
+.DS_Store
+Thumbs.db
+
+# IEEE / Conference research paper drafts (local only)
+paper/
