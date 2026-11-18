@@ -42,3 +42,7 @@ training:
   weight_decay: 0.0005
   curriculum_max_drop: 0.55
 
+conformal:
+  alpha: 0.10
+  calibration_fraction: 0.25
+  strata_col: "edu_stratum"
