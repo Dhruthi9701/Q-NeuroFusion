@@ -25,3 +25,23 @@ OASIS2_URLS = [
 ]
 
 
+def download_oasis2_csv(dest_path: str | Path = "data/raw/oasis_longitudinal.csv") -> Path:
+    """Download OASIS-2 longitudinal CSV if not already cached locally."""
+    dest = Path(dest_path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.exists() and dest.stat().st_size > 5000:
+        return dest
+
+    last_err: Exception | None = None
+    for url in OASIS2_URLS:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Q-NeuroFusion-Research/2.0"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                content = resp.read()
+            if len(content) > 5000 and b"Subject ID" in content:
+                dest.write_bytes(content)
+                return dest
+        except Exception as exc:  # pragma: no cover - fallback loop
+            last_err = exc
+            continue
+    raise RuntimeError(f"Failed to download OASIS-2 CSV from mirrors. Last error: {last_err}")
