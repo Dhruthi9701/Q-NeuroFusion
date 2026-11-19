@@ -3,141 +3,53 @@
   "description": "Cross-cohort variable harmonization map across Western (OASIS-2/3/4, ADNI/TADPOLE, NACC) and Indian (LASI-DAD Wave 1-2) longitudinal cohorts.",
   "modalities": {
     "mri": {
-      "canonical_features": [
-        "nwbv",
-        "etiv",
-        "asf",
-        "hippocampus_norm",
-        "entorhinal_thick",
-        "ventricles_norm"
-      ],
+      "canonical_features": ["nwbv", "etiv", "asf", "hippocampus_norm", "entorhinal_thick", "ventricles_norm"],
       "cohort_mappings": {
-        "oasis2": [
-          "nWBV",
-          "eTIV",
-          "ASF"
-        ],
-        "oasis3": [
-          "IntraCranialVol",
-          "TotalGrayVol",
-          "Left-Hippocampus",
-          "Right-Hippocampus",
-          "lh_entorhinal_thickness",
-          "Left-Lateral-Ventricle"
-        ],
-        "tadpole": [
-          "WholeBrain",
-          "ICV",
-          "Hippocampus",
-          "Entorhinal",
-          "Ventricles",
-          "MidTemp"
-        ],
-        "nacc": [
-          "NACCBV",
-          "NACCICV",
-          "NACCHIPP",
-          "ENTM",
-          "NACCVENT"
-        ],
-        "lasidad_mri": [
-          "TotalBrainVol",
-          "ICV",
-          "HippocampalVol",
-          "EntorhinalThickness",
-          "VentricularVol",
-          "WMH_Vol"
-        ]
+        "oasis2": ["nWBV", "eTIV", "ASF"],
+        "oasis3": ["IntraCranialVol", "TotalGrayVol", "Left-Hippocampus", "Right-Hippocampus", "lh_entorhinal_thickness", "Left-Lateral-Ventricle"],
+        "tadpole": ["WholeBrain", "ICV", "Hippocampus", "Entorhinal", "Ventricles", "MidTemp"],
+        "nacc": ["NACCBV", "NACCICV", "NACCHIPP", "ENTM", "NACCVENT"],
+        "lasidad_mri": ["TotalBrainVol", "ICV", "HippocampalVol", "EntorhinalThickness", "VentricularVol", "WMH_Vol"]
       }
     },
     "fluid": {
-      "canonical_features": [
-        "ptau",
-        "abeta_ratio",
-        "nfl",
-        "gfap"
-      ],
+      "canonical_features": ["ptau", "abeta_ratio", "nfl", "gfap"],
       "cohort_mappings": {
         "oasis2": [],
-        "oasis3": [
-          "CSF_ptau",
-          "CSF_Abeta42"
-        ],
-        "tadpole": [
-          "PTAU_UPENNBIOMK9_04_19_17",
-          "ABETA_UPENNBIOMK9_04_19_17",
-          "PLASMANFL"
-        ],
-        "nacc": [
-          "CSFPTAU",
-          "CSFABETA"
-        ],
-        "lasidad": [
-          "r2ptau181",
-          "r2ab4240_ratio",
-          "r2nfl",
-          "r2gfap"
-        ]
+        "oasis3": ["CSF_ptau", "CSF_Abeta42"],
+        "tadpole": ["PTAU_UPENNBIOMK9_04_19_17", "ABETA_UPENNBIOMK9_04_19_17", "PLASMANFL"],
+        "nacc": ["CSFPTAU", "CSFABETA"],
+        "lasidad": ["r2ptau181", "r2ab4240_ratio", "r2nfl", "r2gfap"]
       }
     },
     "genetics": {
-      "canonical_features": [
-        "apoe_e4_count",
-        "prs_zscore"
-      ],
+      "canonical_features": ["apoe_e4_count", "prs_zscore"],
       "cohort_mappings": {
         "oasis2": [],
-        "oasis3": [
-          "APOE"
-        ],
-        "tadpole": [
-          "APOE4"
-        ],
-        "nacc": [
-          "NACCNE4S"
-        ],
-        "lasidad": [
-          "apoe_e4_dosage",
-          "ad_prs_indian"
-        ]
+        "oasis3": ["APOE"],
+        "tadpole": ["APOE4"],
+        "nacc": ["NACCNE4S"],
+        "lasidad": ["apoe_e4_dosage", "ad_prs_indian"]
       }
     },
     "cognitive": {
-      "canonical_features": [
-        "mmse_norm",
-        "cdr_global",
-        "memory_delayed_z",
-        "exec_fluency_z"
-      ],
+      "canonical_features": ["mmse_norm", "cdr_global", "memory_delayed_z", "exec_fluency_z"],
       "cohort_mappings": {
-        "oasis2": [
-          "MMSE",
-          "CDR"
-        ],
-        "oasis3": [
-          "MMSE",
-          "CDR",
-          "LOGIMEM",
-          "ANIMALS"
-        ],
-        "tadpole": [
-          "MMSE",
-          "CDRSB",
-          "RAVLT_immediate",
-          "ADAS13"
-        ],
-        "nacc": [
-          "NACCMMSE",
-          "CDRGLOB",
-          "MEMUNITS",
-          "ANIMALS"
-        ],
-        "lasidad": [
-          "r2hmse_score",
-          "r2cdr_final",
-          "r2word_recall_delayed",
-          "r2animal_fluency"
-        ]
+        "oasis2": ["MMSE", "CDR"],
+        "oasis3": ["MMSE", "CDR", "LOGIMEM", "ANIMALS"],
+        "tadpole": ["MMSE", "CDRSB", "RAVLT_immediate", "ADAS13"],
+        "nacc": ["NACCMMSE", "CDRGLOB", "MEMUNITS", "ANIMALS"],
+        "lasidad": ["r2hmse_score", "r2cdr_final", "r2word_recall_delayed", "r2animal_fluency"]
+      }
+    },
+    "vascular_demo": {
+      "canonical_features": ["age_years", "sex_male", "education_years", "ses_index", "hypertension", "diabetes_metabolic"],
+      "cohort_mappings": {
+        "oasis2": ["Age", "M/F", "EDUC", "SES"],
+        "oasis3": ["AgeAtEntry", "GENDER", "EDUC", "HYPERTEN", "DIABETES"],
+        "tadpole": ["AGE", "PTGENDER", "PTEDUCAT"],
+        "nacc": ["NACCAGE", "SEX", "EDUC", "HYPERTEN", "DIABETES"],
+        "lasidad": ["r2agey", "ragender", "raedyrs", "hh_wealth_quintile", "r2hibpe", "r2diabe"]
       }
     }
   }
