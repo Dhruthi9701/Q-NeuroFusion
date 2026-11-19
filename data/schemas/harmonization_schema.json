@@ -101,6 +101,44 @@
           "ad_prs_indian"
         ]
       }
+    },
+    "cognitive": {
+      "canonical_features": [
+        "mmse_norm",
+        "cdr_global",
+        "memory_delayed_z",
+        "exec_fluency_z"
+      ],
+      "cohort_mappings": {
+        "oasis2": [
+          "MMSE",
+          "CDR"
+        ],
+        "oasis3": [
+          "MMSE",
+          "CDR",
+          "LOGIMEM",
+          "ANIMALS"
+        ],
+        "tadpole": [
+          "MMSE",
+          "CDRSB",
+          "RAVLT_immediate",
+          "ADAS13"
+        ],
+        "nacc": [
+          "NACCMMSE",
+          "CDRGLOB",
+          "MEMUNITS",
+          "ANIMALS"
+        ],
+        "lasidad": [
+          "r2hmse_score",
+          "r2cdr_final",
+          "r2word_recall_delayed",
+          "r2animal_fluency"
+        ]
+      }
     }
   }
 }
