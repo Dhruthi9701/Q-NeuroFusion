@@ -17,3 +17,23 @@ MODALITY_DIMS: Dict[str, int] = {
 }
 
 
+@dataclass
+class PatientTrajectory:
+    """Single patient's irregular multi-visit multimodal record."""
+
+    subject_id: str
+    cohort: str
+    times_years: np.ndarray  # (T,) monotonic elapsed years from baseline (t_0 = 0)
+    features: Dict[str, np.ndarray]  # modality -> (T, D_m) float32
+    feature_masks: Dict[str, np.ndarray]  # modality -> (T, D_m) float32 in {0, 1}
+    modality_masks: Dict[str, np.ndarray]  # modality -> (T,) float32 in {0, 1}
+    label: int  # 1 = converter / dementia progression, 0 = stable / nondemented
+    event_time_years: float  # Follow-up or conversion horizon in years (> 0)
+    edu_stratum: str = "mid_edu"  # low_edu | mid_edu | high_edu
+    sex_stratum: str = "female"  # female | male
+    age_stratum: str = "under_75"  # under_75 | 75_plus
+    metadata: Dict[str, float | str] = field(default_factory=dict)
+
+    @property
+    def num_visits(self) -> int:
+        return int(self.times_years.shape[0])
