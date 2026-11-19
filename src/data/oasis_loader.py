@@ -45,3 +45,11 @@ def download_oasis2_csv(dest_path: str | Path = "data/raw/oasis_longitudinal.csv
             last_err = exc
             continue
     raise RuntimeError(f"Failed to download OASIS-2 CSV from mirrors. Last error: {last_err}")
+
+
+def _education_stratum(educ_years: float) -> str:
+    if np.isnan(educ_years) or educ_years <= 12.0:
+        return "low_edu"
+    if educ_years <= 15.0:
+        return "mid_edu"
+    return "high_edu"
