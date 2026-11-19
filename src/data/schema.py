@@ -37,3 +37,12 @@ class PatientTrajectory:
     @property
     def num_visits(self) -> int:
         return int(self.times_years.shape[0])
+
+    @property
+    def deltas_years(self) -> np.ndarray:
+        """Elapsed time delta_t between consecutive visits, shape (T,)."""
+        if self.num_visits <= 1:
+            return np.zeros_like(self.times_years, dtype=np.float32)
+        dt = np.zeros_like(self.times_years, dtype=np.float32)
+        dt[1:] = np.maximum(0.0, self.times_years[1:] - self.times_years[:-1])
+        return dt
