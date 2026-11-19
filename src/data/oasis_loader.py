@@ -53,3 +53,105 @@ def _education_stratum(educ_years: float) -> str:
     if educ_years <= 15.0:
         return "mid_edu"
     return "high_edu"
+
+
+def load_oasis2_trajectories(
+    csv_path: str | Path = "data/raw/oasis_longitudinal.csv",
+    exclude_cdr_leakage: bool = True,
+    censor_converted_post_onset: bool = True,
+) -> List[PatientTrajectory]:
+    """Parse OASIS-2 CSV into leak-free longitudinal `PatientTrajectory` objects."""
+    path = download_oasis2_csv(csv_path)
+    df = pd.read_csv(path)
+    df = df.sort_values(["Subject ID", "MR Delay"]).reset_index(drop=True)
+
+    trajectories: List[PatientTrajectory] = []
+
+    for subj_id, grp in df.groupby("Subject ID", sort=True):
+        grp = grp.sort_values("MR Delay").reset_index(drop=True)
+        group_str = str(grp["Group"].iloc[0]).strip()
+        final_cdr = float(grp["CDR"].dropna().iloc[-1]) if grp["CDR"].notna().any() else 0.0
+        label = 1 if (group_str in ("Demented", "Converted") or final_cdr >= 0.5) else 0
+
+        # For Converted subjects, keep pre-conversion / early visits prior to CDR >= 1.0
+        # and avoid leaking the post-conversion final visit if multiple visits exist.
+        total_span_years = max(0.25, float(grp["MR Delay"].max()) / 365.25)
+        if censor_converted_post_onset and group_str == "Converted" and len(grp) > 1:
+            pre_conv = grp[grp["CDR"].fillna(0.0) == 0.0]
+            if len(pre_conv) >= 1:
+                grp = pre_conv.reset_index(drop=True)
+
+        t_years = (grp["MR Delay"].to_numpy(dtype=np.float32) - float(grp["MR Delay"].iloc[0])) / 365.25
+        t_years = np.maximum(0.0, t_years)
+        num_v = len(grp)
+
+        feats = {m: np.zeros((num_v, MODALITY_DIMS[m]), dtype=np.float32) for m in MODALITY_ORDER}
+        f_masks = {m: np.zeros((num_v, MODALITY_DIMS[m]), dtype=np.float32) for m in MODALITY_ORDER}
+
+        # 1. MRI modality: [nWBV, eTIV, ASF, missing_roi1, missing_roi2, missing_roi3]
+        for idx, col in enumerate(["nWBV", "eTIV", "ASF"]):
+            vals = pd.to_numeric(grp[col], errors="coerce").to_numpy(dtype=np.float32)
+            obs = ~np.isnan(vals)
+            feats["mri"][obs, idx] = vals[obs]
+            f_masks["mri"][obs, idx] = 1.0
+
+        # 2. Fluid & 3. Genetics: naturally absent in OASIS-2 (100% masked -> tests Missing Modality Bank!)
+
+        # 4. Cognitive modality: [MMSE, CDR (masked by default!), missing_mem, missing_exec]
+        mmse_vals = pd.to_numeric(grp["MMSE"], errors="coerce").to_numpy(dtype=np.float32)
+        mmse_obs = ~np.isnan(mmse_vals)
+        feats["cognitive"][mmse_obs, 0] = mmse_vals[mmse_obs]
+        f_masks["cognitive"][mmse_obs, 0] = 1.0
+
+        if not exclude_cdr_leakage:
+            cdr_vals = pd.to_numeric(grp["CDR"], errors="coerce").to_numpy(dtype=np.float32)
+            cdr_obs = ~np.isnan(cdr_vals)
+            feats["cognitive"][cdr_obs, 1] = cdr_vals[cdr_obs]
+            f_masks["cognitive"][cdr_obs, 1] = 1.0
+
+        # 5. Vascular & Socio-Demographic: [Age, Sex_Male, EDUC, SES, missing_htn, missing_dm]
+        age_vals = pd.to_numeric(grp["Age"], errors="coerce").to_numpy(dtype=np.float32)
+        age_obs = ~np.isnan(age_vals)
+        feats["vascular_demo"][age_obs, 0] = age_vals[age_obs]
+        f_masks["vascular_demo"][age_obs, 0] = 1.0
+
+        sex_vals = (grp["M/F"].astype(str).str.strip().str.upper() == "M").to_numpy(dtype=np.float32)
+        feats["vascular_demo"][:, 1] = sex_vals
+        f_masks["vascular_demo"][:, 1] = 1.0
+
+        educ_vals = pd.to_numeric(grp["EDUC"], errors="coerce").to_numpy(dtype=np.float32)
+        educ_obs = ~np.isnan(educ_vals)
+        feats["vascular_demo"][educ_obs, 2] = educ_vals[educ_obs]
+        f_masks["vascular_demo"][educ_obs, 2] = 1.0
+
+        ses_vals = pd.to_numeric(grp["SES"], errors="coerce").to_numpy(dtype=np.float32)
+        ses_obs = ~np.isnan(ses_vals)
+        feats["vascular_demo"][ses_obs, 3] = ses_vals[ses_obs]
+        f_masks["vascular_demo"][ses_obs, 3] = 1.0
+
+        m_masks = {
+            m: (f_masks[m].sum(axis=-1) > 0).astype(np.float32) for m in MODALITY_ORDER
+        }
+
+        base_educ = float(educ_vals[0]) if educ_obs[0] else np.nan
+        base_age = float(age_vals[0]) if age_obs[0] else 75.0
+        base_sex = "male" if sex_vals[0] > 0.5 else "female"
+
+        trajectories.append(
+            PatientTrajectory(
+                subject_id=str(subj_id),
+                cohort="oasis2",
+                times_years=t_years,
+                features=feats,
+                feature_masks=f_masks,
+                modality_masks=m_masks,
+                label=label,
+                event_time_years=total_span_years,
+                edu_stratum=_education_stratum(base_educ),
+                sex_stratum=base_sex,
+                age_stratum="75_plus" if base_age >= 75.0 else "under_75",
+                metadata={"raw_group": group_str, "baseline_age": base_age, "educ": float(np.nan_to_num(base_educ, nan=12.0))},
+            )
+        )
+
+    return trajectories
