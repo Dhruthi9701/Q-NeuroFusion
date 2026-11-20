@@ -131,3 +131,12 @@ class CoxPHBaseline:
         self.cph = CoxPHFitter(penalizer=self.penalizer)
         self.cph.fit(df, duration_col="duration", event_col="event")
         return self
+
+    def predict_proba(self, trajectories: Sequence[PatientTrajectory]) -> np.ndarray:
+        x_te, _, _ = extract_tabular_trajectory_summaries(trajectories, preserve_nan_for_trees=False)
+        cols = [f"f_{i}" for i in range(x_te.shape[1])]
+        df = pd.DataFrame(x_te, columns=cols)[self.keep_cols]
+        surv_df = self.cph.predict_survival_function(df, times=[self.horizon_years])
+        surv_prob = surv_df.iloc[0].to_numpy(dtype=np.float64)
+        conv_prob = 1.0 - surv_prob
+        return np.clip(conv_prob, 1e-6, 1.0 - 1e-6)
