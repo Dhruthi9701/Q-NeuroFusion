@@ -104,3 +104,13 @@ class XGBoostBaseline:
         x_te, _, _ = extract_tabular_trajectory_summaries(trajectories, preserve_nan_for_trees=True)
         probs = self.model.predict_proba(x_te)[:, 1]
         return np.clip(probs, 1e-6, 1.0 - 1e-6).astype(np.float64)
+
+
+class CoxPHBaseline:
+    """Penalized Cox Proportional Hazards survival model predicting 3-year conversion risk."""
+
+    def __init__(self, horizon_years: float = 3.0, penalizer: float = 0.5) -> None:
+        self.horizon_years = horizon_years
+        self.penalizer = penalizer
+        self.cph = None
+        self.keep_cols: list[str] = []
