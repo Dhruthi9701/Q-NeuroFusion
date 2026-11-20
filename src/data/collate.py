@@ -60,3 +60,40 @@ class TrajectoryStandardizer:
                 tr_copy.features[m] = (normed * mask).astype(np.float32)
             out.append(tr_copy)
         return out
+
+
+def get_patient_kfold_splits(
+    trajectories: Sequence[PatientTrajectory],
+    n_splits: int = 5,
+    cal_fraction: float = 0.25,
+    seed: int = 42,
+) -> List[Tuple[List[int], List[int], List[int]]]:
+    """Return `(train_idx, cal_idx, test_idx)` strictly partitioned at the patient level.
+
+    Jointly stratifies on `(label, edu_stratum)` when cell counts allow, falling back
+    cleanly to `label` stratification on smaller subsets so zero subject leakage occurs.
+    """
+    subj_ids = [t.subject_id for t in trajectories]
+    if len(set(subj_ids)) != len(subj_ids):
+        raise ValueError("Duplicate subject_ids detected! Trajectories must be 1-per-patient.")
+
+    labels = np.array([t.label for t in trajectories])
+    joint_strata = np.array([f"{t.label}_{t.edu_stratum}" for t in trajectories])
+    _, counts = np.unique(joint_strata, return_counts=True)
+    strat_target = joint_strata if counts.min() >= n_splits * 2 else labels
+
+    skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+    folds: List[Tuple[List[int], List[int], List[int]]] = []
+
+    for fold_i, (dev_idx, test_idx) in enumerate(skf.split(np.zeros(len(trajectories)), strat_target)):
+        dev_target = strat_target[dev_idx]
+        _, dev_counts = np.unique(dev_target, return_counts=True)
+        inner_target = dev_target if dev_counts.min() >= 2 else labels[dev_idx]
+
+        sss = StratifiedShuffleSplit(n_splits=1, test_size=cal_fraction, random_state=seed + fold_i)
+        rel_train, rel_cal = next(sss.split(np.zeros(len(dev_idx)), inner_target))
+        train_idx = dev_idx[rel_train].tolist()
+        cal_idx = dev_idx[rel_cal].tolist()
+        folds.append((train_idx, cal_idx, test_idx.tolist()))
+
+    return folds
