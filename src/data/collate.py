@@ -47,3 +47,16 @@ class TrajectoryStandardizer:
 
         self._fitted = True
         return self
+
+    def transform(self, trajectories: Sequence[PatientTrajectory]) -> List[PatientTrajectory]:
+        if not self._fitted:
+            raise RuntimeError("TrajectoryStandardizer must be fit on training subjects first.")
+        out: List[PatientTrajectory] = []
+        for tr in trajectories:
+            tr_copy = copy.deepcopy(tr)
+            for m in MODALITY_ORDER:
+                mask = tr_copy.feature_masks[m]
+                normed = (tr_copy.features[m] - self.means[m]) / self.stds[m]
+                tr_copy.features[m] = (normed * mask).astype(np.float32)
+            out.append(tr_copy)
+        return out
