@@ -23,3 +23,49 @@ from src.data.schema import MODALITY_DIMS, MODALITY_ORDER, PatientTrajectory
 TOTAL_RAW_DIM = sum(MODALITY_DIMS[m] for m in MODALITY_ORDER)
 
 
+def extract_tabular_trajectory_summaries(
+    trajectories: Sequence[PatientTrajectory],
+    preserve_nan_for_trees: bool = False,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Summarize irregular longitudinal trajectories into rich fixed-length tabular vectors.
+
+    Per canonical feature, computes:
+      - first observed value
+      - last observed value
+      - annualized slope (last - first) / max(dt, 0.25)
+      - observation ratio across visits
+    Plus trajectory-level summary metadata (num_visits, total_span_years).
+    """
+    rows = []
+    labels = np.zeros(len(trajectories), dtype=np.int64)
+    event_times = np.zeros(len(trajectories), dtype=np.float64)
+
+    for idx, tr in enumerate(trajectories):
+        labels[idx] = tr.label
+        event_times[idx] = max(0.1, float(tr.event_time_years))
+        feat_vec = []
+        span = max(0.25, float(tr.times_years[-1] - tr.times_years[0])) if tr.num_visits > 1 else 1.0
+
+        for m in MODALITY_ORDER:
+            x = tr.features[m]  # (T, D_m)
+            mask = tr.feature_masks[m]  # (T, D_m)
+            for d in range(MODALITY_DIMS[m]):
+                obs_idx = np.where(mask[:, d] > 0.5)[0]
+                obs_frac = float(len(obs_idx)) / float(tr.num_visits)
+                if len(obs_idx) == 0:
+                    fill = np.nan if preserve_nan_for_trees else 0.0
+                    feat_vec.extend([fill, fill, 0.0, 0.0])
+                elif len(obs_idx) == 1:
+                    val = float(x[obs_idx[0], d])
+                    feat_vec.extend([val, val, 0.0, obs_frac])
+                else:
+                    v_first = float(x[obs_idx[0], d])
+                    v_last = float(x[obs_idx[-1], d])
+                    dt = max(0.25, float(tr.times_years[obs_idx[-1]] - tr.times_years[obs_idx[0]]))
+                    slope = (v_last - v_first) / dt
+                    feat_vec.extend([v_first, v_last, slope, obs_frac])
+
+        feat_vec.extend([float(tr.num_visits), span])
+        rows.append(feat_vec)
+
+    return np.asarray(rows, dtype=np.float32), labels, event_times
