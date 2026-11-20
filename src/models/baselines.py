@@ -114,3 +114,20 @@ class CoxPHBaseline:
         self.penalizer = penalizer
         self.cph = None
         self.keep_cols: list[str] = []
+
+    def fit(self, train_trajectories: Sequence[PatientTrajectory]) -> "CoxPHBaseline":
+        from lifelines import CoxPHFitter
+
+        x_tr, y_tr, t_tr = extract_tabular_trajectory_summaries(train_trajectories, preserve_nan_for_trees=False)
+        cols = [f"f_{i}" for i in range(x_tr.shape[1])]
+        df = pd.DataFrame(x_tr, columns=cols)
+        # Drop near-zero-variance columns to ensure stable Hessian inversion
+        stds = df.std(axis=0)
+        self.keep_cols = stds[stds > 1e-4].index.tolist()
+        df = df[self.keep_cols].copy()
+        df["duration"] = t_tr
+        df["event"] = y_tr
+
+        self.cph = CoxPHFitter(penalizer=self.penalizer)
+        self.cph.fit(df, duration_col="duration", event_col="event")
+        return self
