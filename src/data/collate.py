@@ -123,3 +123,15 @@ def apply_modality_dropout(
             tr_c.features[m] = tr_c.features[m] * keep[:, None]
         dropped.append(tr_c)
     return dropped
+
+
+class TrajectoryDataset(Dataset):
+    """PyTorch Dataset wrapping standardized `PatientTrajectory` sequences."""
+
+    def __init__(
+        self,
+        trajectories: Sequence[PatientTrajectory],
+        training_mod_drop_prob: float = 0.0,
+    ) -> None:
+        self.trajectories = list(trajectories)
+        self.training_mod_drop_prob = float(training_mod_drop_prob)
