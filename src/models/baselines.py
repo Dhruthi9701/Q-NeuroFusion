@@ -69,3 +69,28 @@ def extract_tabular_trajectory_summaries(
         rows.append(feat_vec)
 
     return np.asarray(rows, dtype=np.float32), labels, event_times
+
+
+class XGBoostBaseline:
+    """Gradient-boosted decision trees over longitudinal trajectory summary features."""
+
+    def __init__(self, seed: int = 42) -> None:
+        self.seed = seed
+        try:
+            from xgboost import XGBClassifier
+
+            self.model = XGBClassifier(
+                n_estimators=160,
+                max_depth=4,
+                learning_rate=0.05,
+                subsample=0.85,
+                colsample_bytree=0.80,
+                reg_lambda=2.0,
+                eval_metric="logloss",
+                random_state=seed,
+                n_jobs=2,
+            )
+        except ImportError:  # pragma: no cover
+            from sklearn.ensemble import HistGradientBoostingClassifier
+
+            self.model = HistGradientBoostingClassifier(max_depth=4, learning_rate=0.05, random_state=seed)
