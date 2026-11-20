@@ -140,3 +140,9 @@ class CoxPHBaseline:
         surv_prob = surv_df.iloc[0].to_numpy(dtype=np.float64)
         conv_prob = 1.0 - surv_prob
         return np.clip(conv_prob, 1e-6, 1.0 - 1e-6)
+
+
+def _concat_modalities(batch: Dict[str, object], device: torch.device) -> Tuple[torch.Tensor, torch.Tensor]:
+    x_list = [batch["features"][m].to(device) for m in MODALITY_ORDER]
+    m_list = [batch["feature_masks"][m].to(device) for m in MODALITY_ORDER]
+    return torch.cat(x_list, dim=-1), torch.cat(m_list, dim=-1)
