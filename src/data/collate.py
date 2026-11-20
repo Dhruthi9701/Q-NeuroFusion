@@ -135,3 +135,6 @@ class TrajectoryDataset(Dataset):
     ) -> None:
         self.trajectories = list(trajectories)
         self.training_mod_drop_prob = float(training_mod_drop_prob)
+
+    def __len__(self) -> int:
+        return len(self.trajectories)
