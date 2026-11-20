@@ -153,3 +153,66 @@ class TrajectoryDataset(Dataset):
             tr_c.feature_masks[m] *= keep[:, None]
             tr_c.features[m] *= keep[:, None]
         return tr_c
+
+
+def collate_trajectories(batch: Sequence[PatientTrajectory]) -> Dict[str, object]:
+    """Pad variable-length longitudinal patient records into batch tensors."""
+    bsz = len(batch)
+    max_t = max(tr.num_visits for tr in batch)
+
+    times = torch.zeros((bsz, max_t), dtype=torch.float32)
+    deltas = torch.zeros((bsz, max_t), dtype=torch.float32)
+    visit_mask = torch.zeros((bsz, max_t), dtype=torch.float32)
+    lengths = torch.zeros((bsz,), dtype=torch.long)
+    labels = torch.zeros((bsz,), dtype=torch.float32)
+    event_times = torch.zeros((bsz,), dtype=torch.float32)
+
+    features = {
+        m: torch.zeros((bsz, max_t, MODALITY_DIMS[m]), dtype=torch.float32) for m in MODALITY_ORDER
+    }
+    feature_masks = {
+        m: torch.zeros((bsz, max_t, MODALITY_DIMS[m]), dtype=torch.float32) for m in MODALITY_ORDER
+    }
+    modality_masks = {
+        m: torch.zeros((bsz, max_t), dtype=torch.float32) for m in MODALITY_ORDER
+    }
+
+    edu_strata: List[str] = []
+    sex_strata: List[str] = []
+    age_strata: List[str] = []
+    subject_ids: List[str] = []
+
+    for i, tr in enumerate(batch):
+        v = tr.num_visits
+        lengths[i] = v
+        times[i, :v] = torch.from_numpy(tr.times_years)
+        deltas[i, :v] = torch.from_numpy(tr.deltas_years)
+        visit_mask[i, :v] = 1.0
+        labels[i] = float(tr.label)
+        event_times[i] = float(tr.event_time_years)
+
+        for m in MODALITY_ORDER:
+            features[m][i, :v] = torch.from_numpy(tr.features[m])
+            feature_masks[m][i, :v] = torch.from_numpy(tr.feature_masks[m])
+            modality_masks[m][i, :v] = torch.from_numpy(tr.modality_masks[m])
+
+        edu_strata.append(tr.edu_stratum)
+        sex_strata.append(tr.sex_stratum)
+        age_strata.append(tr.age_stratum)
+        subject_ids.append(tr.subject_id)
+
+    return {
+        "features": features,
+        "feature_masks": feature_masks,
+        "modality_masks": modality_masks,
+        "times": times,
+        "deltas": deltas,
+        "visit_mask": visit_mask,
+        "lengths": lengths,
+        "labels": labels,
+        "event_times": event_times,
+        "edu_strata": edu_strata,
+        "sex_strata": sex_strata,
+        "age_strata": age_strata,
+        "subject_ids": subject_ids,
+    }
