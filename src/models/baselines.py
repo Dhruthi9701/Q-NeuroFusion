@@ -99,3 +99,8 @@ class XGBoostBaseline:
         x_tr, y_tr, _ = extract_tabular_trajectory_summaries(train_trajectories, preserve_nan_for_trees=True)
         self.model.fit(x_tr, y_tr)
         return self
+
+    def predict_proba(self, trajectories: Sequence[PatientTrajectory]) -> np.ndarray:
+        x_te, _, _ = extract_tabular_trajectory_summaries(trajectories, preserve_nan_for_trees=True)
+        probs = self.model.predict_proba(x_te)[:, 1]
+        return np.clip(probs, 1e-6, 1.0 - 1e-6).astype(np.float64)
