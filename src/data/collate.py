@@ -138,3 +138,18 @@ class TrajectoryDataset(Dataset):
 
     def __len__(self) -> int:
         return len(self.trajectories)
+
+    def __getitem__(self, idx: int) -> PatientTrajectory:
+        tr = self.trajectories[idx]
+        if self.training_mod_drop_prob <= 0.0:
+            return tr
+        tr_c = copy.deepcopy(tr)
+        num_v = tr_c.num_visits
+        for m in MODALITY_ORDER:
+            if m == "vascular_demo":
+                continue
+            keep = (np.random.rand(num_v) >= self.training_mod_drop_prob).astype(np.float32)
+            tr_c.modality_masks[m] *= keep
+            tr_c.feature_masks[m] *= keep[:, None]
+            tr_c.features[m] *= keep[:, None]
+        return tr_c
