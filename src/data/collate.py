@@ -97,3 +97,29 @@ def get_patient_kfold_splits(
         folds.append((train_idx, cal_idx, test_idx.tolist()))
 
     return folds
+
+
+def apply_modality_dropout(
+    trajectories: Sequence[PatientTrajectory],
+    drop_prob: float,
+    seed: int = 42,
+    protected_modalities: Tuple[str, ...] = ("vascular_demo",),
+) -> List[PatientTrajectory]:
+    """Simulate additional random sensor/modality dropout at inference or evaluation time."""
+    if drop_prob <= 0.0:
+        return [copy.deepcopy(t) for t in trajectories]
+    rng = np.random.default_rng(seed)
+    dropped: List[PatientTrajectory] = []
+
+    for tr in trajectories:
+        tr_c = copy.deepcopy(tr)
+        num_v = tr_c.num_visits
+        for m in MODALITY_ORDER:
+            if m in protected_modalities:
+                continue
+            keep = (rng.random(num_v) >= drop_prob).astype(np.float32)
+            tr_c.modality_masks[m] = tr_c.modality_masks[m] * keep
+            tr_c.feature_masks[m] = tr_c.feature_masks[m] * keep[:, None]
+            tr_c.features[m] = tr_c.features[m] * keep[:, None]
+        dropped.append(tr_c)
+    return dropped
