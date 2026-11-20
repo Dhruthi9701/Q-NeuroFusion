@@ -94,3 +94,8 @@ class XGBoostBaseline:
             from sklearn.ensemble import HistGradientBoostingClassifier
 
             self.model = HistGradientBoostingClassifier(max_depth=4, learning_rate=0.05, random_state=seed)
+
+    def fit(self, train_trajectories: Sequence[PatientTrajectory]) -> "XGBoostBaseline":
+        x_tr, y_tr, _ = extract_tabular_trajectory_summaries(train_trajectories, preserve_nan_for_trees=True)
+        self.model.fit(x_tr, y_tr)
+        return self
