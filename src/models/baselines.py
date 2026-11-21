@@ -146,3 +146,21 @@ def _concat_modalities(batch: Dict[str, object], device: torch.device) -> Tuple[
     x_list = [batch["features"][m].to(device) for m in MODALITY_ORDER]
     m_list = [batch["feature_masks"][m].to(device) for m in MODALITY_ORDER]
     return torch.cat(x_list, dim=-1), torch.cat(m_list, dim=-1)
+
+
+class GRUDNet(nn.Module):
+    """GRU-D: Irregular clinical time-series RNN with learnable exponential decay."""
+
+    def __init__(self, input_dim: int = TOTAL_RAW_DIM, hidden_dim: int = 48, dropout: float = 0.2) -> None:
+        super().__init__()
+        self.input_dim = input_dim
+        self.hidden_dim = hidden_dim
+        self.decay_x = nn.Linear(1, input_dim)
+        self.decay_h = nn.Linear(1, hidden_dim)
+        self.gru_cell = nn.GRUCell(input_dim * 2, hidden_dim)
+        self.head = nn.Sequential(
+            nn.Dropout(dropout),
+            nn.Linear(hidden_dim, hidden_dim // 2),
+            nn.GELU(),
+            nn.Linear(hidden_dim // 2, 1),
+        )
