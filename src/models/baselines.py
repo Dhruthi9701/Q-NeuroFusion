@@ -164,3 +164,29 @@ class GRUDNet(nn.Module):
             nn.GELU(),
             nn.Linear(hidden_dim // 2, 1),
         )
+
+    def forward(self, batch: Dict[str, object], device: torch.device) -> torch.Tensor:
+        x, mask = _concat_modalities(batch, device)  # (B, T, D)
+        deltas = batch["deltas"].to(device)  # (B, T)
+        visit_mask = batch["visit_mask"].to(device)  # (B, T)
+        bsz, max_t, _ = x.shape
+
+        h = torch.zeros((bsz, self.hidden_dim), device=device)
+        x_last = torch.zeros((bsz, self.input_dim), device=device)
+
+        for t in range(max_t):
+            dt = deltas[:, t : t + 1]
+            gamma_x = torch.exp(-torch.relu(self.decay_x(dt)))
+            gamma_h = torch.exp(-torch.relu(self.decay_h(dt)))
+
+            m_t = mask[:, t, :]
+            x_t = x[:, t, :]
+            x_hat = m_t * x_t + (1.0 - m_t) * (gamma_x * x_last)
+            x_last = torch.where(m_t > 0.5, x_t, x_last)
+
+            h_decayed = h * gamma_h
+            h_cand = self.gru_cell(torch.cat([x_hat, m_t], dim=-1), h_decayed)
+            v_m = visit_mask[:, t : t + 1]
+            h = v_m * h_cand + (1.0 - v_m) * h
+
+        return self.head(h).squeeze(-1)
