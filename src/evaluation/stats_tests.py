@@ -59,3 +59,28 @@ def delong_roc_test(
         "z_stat": float(z_stat),
         "p_value": p_val,
     }
+
+
+def paired_bootstrap_ci(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    n_boot: int = 1000,
+    seed: int = 42,
+) -> Tuple[float, float, float]:
+    """Return `(point_auroc, ci_low_95, ci_high_95)` via stratified bootstrap."""
+    yt = np.asarray(y_true, dtype=np.int64)
+    yp = np.asarray(y_prob, dtype=np.float64)
+    point = float(roc_auc_score(yt, yp))
+    rng = np.random.default_rng(seed)
+
+    pos_idx = np.where(yt == 1)[0]
+    neg_idx = np.where(yt == 0)[0]
+    boots = []
+    for _ in range(n_boot):
+        sp = rng.choice(pos_idx, size=len(pos_idx), replace=True)
+        sn = rng.choice(neg_idx, size=len(neg_idx), replace=True)
+        idx = np.concatenate([sp, sn])
+        boots.append(float(roc_auc_score(yt[idx], yp[idx])))
+
+    lo, hi = np.percentile(boots, [2.5, 97.5])
+    return point, float(lo), float(hi)
