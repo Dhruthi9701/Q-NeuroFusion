@@ -63,3 +63,37 @@ def compute_binary_metrics(
         "brier": brier,
         "ece": ece,
     }
+
+
+def compute_subgroup_fairness_gaps(
+    y_true: Sequence[int] | np.ndarray,
+    y_prob: Sequence[float] | np.ndarray,
+    strata: Sequence[str],
+    threshold: float = 0.5,
+) -> Dict[str, float]:
+    """Compute Equalized Odds (TPR/FPR max gap) and AUROC disparity across demographic strata."""
+    yt = np.asarray(y_true, dtype=np.int64)
+    yp = np.asarray(y_prob, dtype=np.float64)
+    st = np.asarray(strata)
+
+    tprs, fprs, aurocs, pos_rates = [], [], [], []
+    for grp in np.unique(st):
+        m = st == grp
+        if np.sum(m) < 5:
+            continue
+        yt_g, yp_g = yt[m], yp[m]
+        pred_g = (yp_g >= threshold).astype(np.int64)
+        pos_rates.append(float(np.mean(pred_g)))
+        if np.sum(yt_g == 1) > 0:
+            tprs.append(float(np.mean(pred_g[yt_g == 1] == 1)))
+        if np.sum(yt_g == 0) > 0:
+            fprs.append(float(np.mean(pred_g[yt_g == 0] == 1)))
+        if len(np.unique(yt_g)) > 1:
+            aurocs.append(float(roc_auc_score(yt_g, yp_g)))
+
+    return {
+        "demographic_parity_gap": float(max(pos_rates) - min(pos_rates)) if len(pos_rates) >= 2 else 0.0,
+        "tpr_gap": float(max(tprs) - min(tprs)) if len(tprs) >= 2 else 0.0,
+        "fpr_gap": float(max(fprs) - min(fprs)) if len(fprs) >= 2 else 0.0,
+        "auroc_gap": float(max(aurocs) - min(aurocs)) if len(aurocs) >= 2 else 0.0,
+    }
