@@ -216,3 +216,17 @@ class VanillaTransformerNet(nn.Module):
         )
         self.encoder = nn.TransformerEncoder(enc_layer, num_layers=num_layers)
         self.head = nn.Sequential(nn.LayerNorm(d_model), nn.Dropout(dropout), nn.Linear(d_model, 1))
+
+    def forward(self, batch: Dict[str, object], device: torch.device) -> torch.Tensor:
+        x, mask = _concat_modalities(batch, device)
+        visit_mask = batch["visit_mask"].to(device)  # (B, T)
+        bsz, max_t, _ = x.shape
+
+        pos_ids = torch.arange(max_t, device=device).unsqueeze(0).expand(bsz, max_t).clamp(max=31)
+        tokens = self.in_proj(torch.cat([x, mask], dim=-1)) + self.pos_emb(pos_ids)
+        key_padding_mask = visit_mask < 0.5
+        encoded = self.encoder(tokens, src_key_padding_mask=key_padding_mask)
+
+        denom = visit_mask.sum(dim=1, keepdim=True).clamp(min=1.0)
+        pooled = (encoded * visit_mask.unsqueeze(-1)).sum(dim=1) / denom
+        return self.head(pooled).squeeze(-1)
