@@ -230,3 +230,23 @@ class VanillaTransformerNet(nn.Module):
         denom = visit_mask.sum(dim=1, keepdim=True).clamp(min=1.0)
         pooled = (encoded * visit_mask.unsqueeze(-1)).sum(dim=1) / denom
         return self.head(pooled).squeeze(-1)
+
+
+class TorchTemporalBaselineWrapper:
+    """Sklearn-like fit / predict_proba trainer for GRU-D and Vanilla Transformer."""
+
+    def __init__(
+        self,
+        arch: str = "grud",
+        epochs: int = 35,
+        lr: float = 1.5e-3,
+        batch_size: int = 32,
+        seed: int = 42,
+    ) -> None:
+        self.arch = arch
+        self.epochs = epochs
+        self.lr = lr
+        self.batch_size = batch_size
+        self.seed = seed
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.net: nn.Module | None = None
