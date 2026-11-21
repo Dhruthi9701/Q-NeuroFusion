@@ -281,3 +281,15 @@ class TorchTemporalBaselineWrapper:
                 nn.utils.clip_grad_norm_(self.net.parameters(), 2.0)
                 optimizer.step()
         return self
+
+    @torch.no_grad()
+    def predict_proba(self, trajectories: Sequence[PatientTrajectory]) -> np.ndarray:
+        assert self.net is not None
+        self.net.eval()
+        ds = TrajectoryDataset(trajectories, training_mod_drop_prob=0.0)
+        loader = DataLoader(ds, batch_size=64, shuffle=False, collate_fn=collate_trajectories)
+        probs = []
+        for batch in loader:
+            logits = self.net(batch, self.device)
+            probs.append(torch.sigmoid(logits).cpu().numpy())
+        return np.concatenate(probs, axis=0).astype(np.float64)
