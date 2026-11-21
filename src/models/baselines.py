@@ -250,3 +250,34 @@ class TorchTemporalBaselineWrapper:
         self.seed = seed
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.net: nn.Module | None = None
+
+    def fit(self, train_trajectories: Sequence[PatientTrajectory]) -> "TorchTemporalBaselineWrapper":
+        torch.manual_seed(self.seed)
+        np.random.seed(self.seed)
+
+        if self.arch == "grud":
+            self.net = GRUDNet().to(self.device)
+        elif self.arch == "vanilla_transformer":
+            self.net = VanillaTransformerNet().to(self.device)
+        else:
+            raise ValueError(f"Unknown baseline arch: {self.arch}")
+
+        pos = sum(t.label for t in train_trajectories)
+        neg = max(1, len(train_trajectories) - pos)
+        pos_weight = torch.tensor([min(4.0, max(0.5, neg / max(1, pos)))], device=self.device)
+        criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
+        optimizer = torch.optim.AdamW(self.net.parameters(), lr=self.lr, weight_decay=5e-4)
+
+        ds = TrajectoryDataset(train_trajectories, training_mod_drop_prob=0.0)
+        loader = DataLoader(ds, batch_size=self.batch_size, shuffle=True, collate_fn=collate_trajectories)
+
+        self.net.train()
+        for _ in range(self.epochs):
+            for batch in loader:
+                optimizer.zero_grad()
+                logits = self.net(batch, self.device)
+                loss = criterion(logits, batch["labels"].to(self.device))
+                loss.backward()
+                nn.utils.clip_grad_norm_(self.net.parameters(), 2.0)
+                optimizer.step()
+        return self
