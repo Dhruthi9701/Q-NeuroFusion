@@ -190,3 +190,29 @@ class GRUDNet(nn.Module):
             h = v_m * h_cand + (1.0 - v_m) * h
 
         return self.head(h).squeeze(-1)
+
+
+class VanillaTransformerNet(nn.Module):
+    """Standard discrete-index Transformer over concatenated multimodal inputs + masks."""
+
+    def __init__(
+        self,
+        input_dim: int = TOTAL_RAW_DIM,
+        d_model: int = 48,
+        nhead: int = 4,
+        num_layers: int = 2,
+        dropout: float = 0.2,
+    ) -> None:
+        super().__init__()
+        self.in_proj = nn.Linear(input_dim * 2, d_model)
+        self.pos_emb = nn.Embedding(32, d_model)
+        enc_layer = nn.TransformerEncoderLayer(
+            d_model=d_model,
+            nhead=nhead,
+            dim_feedforward=d_model * 2,
+            dropout=dropout,
+            activation="gelu",
+            batch_first=True,
+        )
+        self.encoder = nn.TransformerEncoder(enc_layer, num_layers=num_layers)
+        self.head = nn.Sequential(nn.LayerNorm(d_model), nn.Dropout(dropout), nn.Linear(d_model, 1))
