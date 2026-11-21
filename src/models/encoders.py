@@ -66,3 +66,70 @@ class DisentangledFleximodalTokenizer(nn.Module):
         # Learnable Missing Modality Bank anchor prototypes (one per modality)
         self.missing_bank = nn.Parameter(0.02 * torch.randn(self.num_modalities, token_dim))
         self.modality_id_emb = nn.Parameter(0.02 * torch.randn(self.num_modalities, token_dim))
+
+    def forward(
+        self,
+        features: Dict[str, torch.Tensor],
+        feature_masks: Dict[str, torch.Tensor],
+        modality_masks: Dict[str, torch.Tensor],
+        visit_mask: torch.Tensor,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Encode visit-level multimodal inputs into `(tokens, mod_mask_stack, align_loss)`.
+
+        Returns:
+            tokens: (B, T, M, token_dim)
+            mod_mask_stack: (B, T, M) in {0, 1}
+            align_loss: scalar JSD + orthogonality regularization across active visits
+        """
+        shared_dict: Dict[str, torch.Tensor] = {}
+        spec_dict: Dict[str, torch.Tensor] = {}
+
+        for m in MODALITY_ORDER:
+            x = features[m]  # (B, T, D_m)
+            fmask = feature_masks[m]  # (B, T, D_m)
+            # Longitudinal change from baseline visit t=0 (masked where baseline or current missing)
+            x0 = x[:, 0:1, :]
+            m0 = fmask[:, 0:1, :]
+            delta_x = (x - x0) * (fmask * m0)
+            enc_in = torch.cat([x, delta_x, fmask], dim=-1)
+
+            shared_dict[m] = self.shared_encoders[m](enc_in)  # (B, T, shared_dim)
+            spec_dict[m] = self.specific_encoders[m](enc_in)  # (B, T, specific_dim)
+
+        shared_stack = torch.stack([shared_dict[m] for m in MODALITY_ORDER], dim=2)  # (B, T, M, d_s)
+        mod_mask_stack = torch.stack([modality_masks[m] for m in MODALITY_ORDER], dim=2)  # (B, T, M)
+
+        # Mean observed shared context at each visit (B, T, d_s)
+        obs_count = mod_mask_stack.sum(dim=2, keepdim=True).clamp(min=1.0)
+        mean_shared = (shared_stack * mod_mask_stack.unsqueeze(-1)).sum(dim=2) / obs_count
+
+        # Compute Jensen-Shannon Divergence (JSD) across observed modalities in probability space
+        log_probs = F.log_softmax(shared_stack, dim=-1)
+        probs = torch.exp(log_probs)
+        mixture_probs = (probs * mod_mask_stack.unsqueeze(-1)).sum(dim=2, keepdim=True) / obs_count.unsqueeze(-1)
+        mixture_log = torch.log(mixture_probs.clamp(min=1e-7))
+
+        kl_per_mod = F.kl_div(mixture_log.expand_as(probs), probs, reduction="none").sum(dim=-1)  # (B, T, M)
+        active_multi = (mod_mask_stack.sum(dim=2) >= 2.0).float() * visit_mask  # (B, T)
+        jsd_visit = (kl_per_mod * mod_mask_stack).sum(dim=2) / mod_mask_stack.sum(dim=2).clamp(min=1.0)
+        jsd_loss = (jsd_visit * active_multi).sum() / active_multi.sum().clamp(min=1.0)
+
+        # Subspace orthogonality penalty between shared and specific vectors (when dims match)
+        ortho_loss = torch.tensor(0.0, device=visit_mask.device)
+        if self.shared_dim == self.specific_dim:
+            spec_stack = torch.stack([spec_dict[m] for m in MODALITY_ORDER], dim=2)
+            cos_sim = F.cosine_similarity(shared_stack, spec_stack, dim=-1).abs()  # (B, T, M)
+            active_m = mod_mask_stack * visit_mask.unsqueeze(-1)
+            ortho_loss = (cos_sim * active_m).sum() / active_m.sum().clamp(min=1.0)
+
+        # Assemble final tokens using Missing Modality Bank when M_{b,t,m} == 0
+        token_list = []
+        for idx, m in enumerate(MODALITY_ORDER):
+            obs_tok = self.token_projectors[m](torch.cat([shared_dict[m], spec_dict[m]], dim=-1))
+            bank_tok = self.missing_bank[idx].view(1, 1, -1) + 0.5 * self.bank_gates[m](mean_shared)
+            m_flag = mod_mask_stack[:, :, idx : idx + 1]
+            fused_tok = m_flag * obs_tok + (1.0 - m_flag) * bank_tok + self.modality_id_emb[idx].view(1, 1, -1)
+            token_list.append(fused_tok)
+
+        tokens = torch.stack(token_list, dim=2)  # (B, T, M, token_dim)
+        return tokens, mod_mask_stack, jsd_loss + 0.1 * ortho_loss
