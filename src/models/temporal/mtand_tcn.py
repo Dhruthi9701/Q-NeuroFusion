@@ -29,3 +29,22 @@ class ContinuousTimeEncoding(nn.Module):
         lin = self.linear_time(t)
         per = torch.sin(self.periodic_time(t))
         return torch.cat([lin, per], dim=-1)  # (B, T, d_model)
+
+
+class CausalConvBlock(nn.Module):
+    """Strictly causal 1D dilated convolution block (zero future leakage)."""
+
+    def __init__(self, channels: int, kernel_size: int = 2, dilation: int = 1, dropout: float = 0.15) -> None:
+        super().__init__()
+        self.left_pad = (kernel_size - 1) * dilation
+        self.conv = nn.Conv1d(channels, channels, kernel_size=kernel_size, dilation=dilation)
+        self.norm = nn.LayerNorm(channels)
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # x: (B, T, C) -> transpose to (B, C, T)
+        xt = x.transpose(1, 2)
+        xt_padded = F.pad(xt, (self.left_pad, 0))
+        out = self.conv(xt_padded).transpose(1, 2)
+        out = self.dropout(F.gelu(self.norm(out)))
+        return x + out
