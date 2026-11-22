@@ -48,3 +48,35 @@ class CausalConvBlock(nn.Module):
         out = self.conv(xt_padded).transpose(1, 2)
         out = self.dropout(F.gelu(self.norm(out)))
         return x + out
+
+
+class ContinuousTimeMTANDTCN(nn.Module):
+    """Hybrid continuous-time attention + dilated causal TCN trajectory encoder."""
+
+    def __init__(
+        self,
+        d_model: int = 32,
+        num_heads: int = 4,
+        dilations: Sequence[int] = (1, 2, 4),
+        dropout: float = 0.15,
+    ) -> None:
+        super().__init__()
+        self.time_enc = ContinuousTimeEncoding(d_model)
+        self.delta_proj = nn.Linear(1, d_model)
+
+        self.mha = nn.MultiheadAttention(
+            embed_dim=d_model,
+            num_heads=num_heads,
+            dropout=dropout,
+            batch_first=True,
+        )
+        self.attn_norm = nn.LayerNorm(d_model)
+
+        self.tcn_blocks = nn.ModuleList(
+            [CausalConvBlock(d_model, kernel_size=2, dilation=int(d), dropout=dropout) for d in dilations]
+        )
+        self.gate = nn.Sequential(nn.Linear(d_model * 2, d_model), nn.Sigmoid())
+        self.out_norm = nn.LayerNorm(d_model)
+
+        # Temporal visit importance pooling
+        self.pool_score = nn.Linear(d_model + 1, 1)
