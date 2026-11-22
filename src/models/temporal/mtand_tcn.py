@@ -16,3 +16,16 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
+class ContinuousTimeEncoding(nn.Module):
+    """Learnable linear + sinusoidal continuous timestamp embedding phi(t)."""
+
+    def __init__(self, d_model: int) -> None:
+        super().__init__()
+        self.linear_time = nn.Linear(1, 1)
+        self.periodic_time = nn.Linear(1, d_model - 1)
+
+    def forward(self, times: torch.Tensor) -> torch.Tensor:
+        t = times.unsqueeze(-1)  # (B, T, 1)
+        lin = self.linear_time(t)
+        per = torch.sin(self.periodic_time(t))
+        return torch.cat([lin, per], dim=-1)  # (B, T, d_model)
