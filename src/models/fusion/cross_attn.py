@@ -55,3 +55,41 @@ class FleximodalCrossAttentionMoE(nn.Module):
         # Router takes pooled token + binary modality availability pattern M in {0,1}^M
         self.router = nn.Linear(token_dim + num_modalities, num_experts)
         self.norm2 = nn.LayerNorm(token_dim)
+
+    def forward(
+        self,
+        tokens: torch.Tensor,
+        mod_mask: torch.Tensor,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Fuse `(B, T, M, D)` tokens into `(B, T, D)` visit embeddings + `(B, T, M)` weights."""
+        bsz, max_t, num_m, dim = tokens.shape
+        flat_tok = tokens.reshape(bsz * max_t, num_m, dim)
+        flat_mask = mod_mask.reshape(bsz * max_t, num_m)
+
+        status_ids = (flat_mask > 0.5).long()
+        h = flat_tok + self.obs_status_emb(status_ids)
+
+        attn_out, _ = self.cross_attn(h, h, h, need_weights=False)
+        h = self.norm1(h + attn_out)
+
+        # Salience-weighted modality pooling (favoring observed streams while retaining bank context)
+        sal_in = torch.cat([h, flat_mask.unsqueeze(-1)], dim=-1)
+        sal_logits = self.salience_net(sal_in).squeeze(-1) + 0.5 * flat_mask
+        mod_weights = F.softmax(sal_logits, dim=-1)  # (B*T, M)
+        pooled = torch.sum(h * mod_weights.unsqueeze(-1), dim=1)  # (B*T, D)
+
+        # Missingness-conditioned MoE routing (Top-2 sparse gating)
+        router_logits = self.router(torch.cat([pooled, flat_mask], dim=-1))  # (B*T, E)
+        top2_vals, top2_idx = torch.topk(router_logits, k=min(2, self.num_experts), dim=-1)
+        top2_gates = F.softmax(top2_vals, dim=-1)  # (B*T, 2)
+
+        expert_stack = torch.stack([exp(pooled) for exp in self.experts], dim=1)  # (B*T, E, D)
+        chosen = torch.gather(
+            expert_stack,
+            dim=1,
+            index=top2_idx.unsqueeze(-1).expand(-1, -1, dim),
+        )
+        moe_out = torch.sum(chosen * top2_gates.unsqueeze(-1), dim=1)
+        fused = self.norm2(pooled + moe_out)
+
+        return fused.reshape(bsz, max_t, dim), mod_weights.reshape(bsz, max_t, num_m)
