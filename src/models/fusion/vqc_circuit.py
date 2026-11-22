@@ -70,3 +70,27 @@ class LocalObservableVQCFusion(nn.Module):
         self.post_net = nn.Linear(n_qubits, token_dim)
         self.res_proj = nn.Linear(token_dim, token_dim)
         self.norm = nn.LayerNorm(token_dim)
+
+    def forward(
+        self,
+        tokens: torch.Tensor,
+        mod_mask: torch.Tensor,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Fuse `(B, T, M, D)` tokens via VQC into `(B, T, D)` + `(B, T, M)` salience weights."""
+        bsz, max_t, num_m, dim = tokens.shape
+        flat_tok = tokens.reshape(bsz * max_t, num_m, dim)
+        flat_mask = mod_mask.reshape(bsz * max_t, num_m)
+
+        flat_concat = torch.cat([flat_tok.reshape(bsz * max_t, num_m * dim), flat_mask], dim=-1)
+        angles = self.pre_net(flat_concat)  # (B*T, n_qubits) in [-1, 1]
+
+        q_expvals = self._qnode(angles, self.q_weights)
+        q_tensor = torch.stack(q_expvals, dim=-1).to(dtype=tokens.dtype)  # (B*T, n_qubits)
+
+        denom = flat_mask.sum(dim=1, keepdim=True).clamp(min=1.0)
+        mean_tok = (flat_tok * flat_mask.unsqueeze(-1)).sum(dim=1) / denom
+        fused = self.norm(self.post_net(q_tensor) + self.res_proj(mean_tok))
+
+        tok_norms = flat_tok.norm(dim=-1) + 0.25 * flat_mask
+        salience = F.softmax(tok_norms, dim=-1)
+        return fused.reshape(bsz, max_t, dim), salience.reshape(bsz, max_t, num_m)
