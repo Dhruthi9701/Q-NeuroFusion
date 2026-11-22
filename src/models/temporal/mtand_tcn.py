@@ -80,3 +80,48 @@ class ContinuousTimeMTANDTCN(nn.Module):
 
         # Temporal visit importance pooling
         self.pool_score = nn.Linear(d_model + 1, 1)
+
+    def forward(
+        self,
+        visit_embeds: torch.Tensor,
+        times: torch.Tensor,
+        deltas: torch.Tensor,
+        visit_mask: torch.Tensor,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Process `(B, T, D)` visit sequence into trajectory representation `(B, D)`."""
+        bsz, max_t, _ = visit_embeds.shape
+        t_emb = self.time_enc(times)
+        dt_emb = self.delta_proj(deltas.unsqueeze(-1))
+        h_in = visit_embeds + t_emb + 0.5 * dt_emb
+
+        # Causal mask ensures visit t only attends to visits <= t (supports online longitudinal triage!)
+        causal_mask = torch.triu(
+            torch.ones((max_t, max_t), device=visit_embeds.device, dtype=torch.bool),
+            diagonal=1,
+        )
+        key_pad_mask = visit_mask < 0.5
+
+        attn_out, _ = self.mha(
+            h_in,
+            h_in,
+            h_in,
+            attn_mask=causal_mask,
+            key_padding_mask=key_pad_mask,
+            need_weights=False,
+        )
+        h_attn = self.attn_norm(h_in + attn_out)
+
+        h_tcn = h_in * visit_mask.unsqueeze(-1)
+        for blk in self.tcn_blocks:
+            h_tcn = blk(h_tcn) * visit_mask.unsqueeze(-1)
+
+        g = self.gate(torch.cat([h_attn, h_tcn], dim=-1))
+        seq_out = self.out_norm(g * h_attn + (1.0 - g) * h_tcn) * visit_mask.unsqueeze(-1)
+
+        # Recency + content weighted pooling across valid visits
+        pool_logits = self.pool_score(torch.cat([seq_out, times.unsqueeze(-1)], dim=-1)).squeeze(-1)
+        pool_logits = pool_logits.masked_fill(visit_mask < 0.5, -1e9)
+        visit_weights = F.softmax(pool_logits, dim=-1)  # (B, T)
+
+        traj_repr = torch.sum(seq_out * visit_weights.unsqueeze(-1), dim=1)  # (B, D)
+        return traj_repr, seq_out, visit_weights
