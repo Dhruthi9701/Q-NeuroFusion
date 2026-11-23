@@ -66,3 +66,46 @@ class MondrianConformalTriage:
                     self.group_q[str(grp)] = max(self.global_q, grp_q)
 
         return self
+
+    def predict_sets(
+        self,
+        prob_test: Sequence[float] | np.ndarray,
+        strata_test: Sequence[str],
+    ) -> Tuple[List[List[int]], np.ndarray]:
+        """Return `(prediction_sets, triage_zones)` for test patients.
+
+        `triage_zones` encoding:
+          - `0`: Auto-Low-Risk (`{0}`)
+          - `1`: Auto-High-Risk (`{1}`)
+          - `2`: ABSTAIN / DEFER (`{0, 1}`)
+        """
+        yp = np.clip(np.asarray(prob_test, dtype=np.float64), 1e-6, 1.0 - 1e-6)
+        st = np.asarray(strata_test)
+
+        pred_sets: List[List[int]] = []
+        zones = np.zeros(len(yp), dtype=np.int64)
+
+        for i in range(len(yp)):
+            q_thr = self.group_q.get(str(st[i]), self.global_q) if self.mondrian else self.global_q
+            s0 = yp[i]  # 1 - P(Y=0|x) = P(Y=1|x)
+            s1 = 1.0 - yp[i]  # 1 - P(Y=1|x) = P(Y=0|x)
+
+            c_set: List[int] = []
+            if s0 <= q_thr:
+                c_set.append(0)
+            if s1 <= q_thr:
+                c_set.append(1)
+
+            # Safety-critical clinical rule: map empty set to conservative abstention `{0, 1}`
+            if len(c_set) == 0:
+                c_set = [0, 1]
+
+            pred_sets.append(c_set)
+            if c_set == [0]:
+                zones[i] = 0
+            elif c_set == [1]:
+                zones[i] = 1
+            else:
+                zones[i] = 2
+
+        return pred_sets, zones
