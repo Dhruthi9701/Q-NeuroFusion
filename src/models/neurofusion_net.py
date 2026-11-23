@@ -29,3 +29,66 @@ from src.models.temporal.domain_adapt import coral_alignment_loss
 from src.models.temporal.mtand_tcn import ContinuousTimeMTANDTCN
 
 
+class QNeuroFusionNet(nn.Module):
+    """End-to-end fleximodal continuous-time longitudinal risk network."""
+
+    def __init__(
+        self,
+        shared_dim: int = 24,
+        specific_dim: int = 24,
+        token_dim: int = 32,
+        num_heads: int = 4,
+        dilations: Sequence[int] = (1, 2, 4),
+        fusion_type: str = "cross_attn",
+        mps_bond_dim: int = 8,
+        vqc_qubits: int = 8,
+        vqc_layers: int = 2,
+        dropout: float = 0.15,
+    ) -> None:
+        super().__init__()
+        self.fusion_type = fusion_type
+        self.tokenizer = DisentangledFleximodalTokenizer(
+            shared_dim=shared_dim,
+            specific_dim=specific_dim,
+            token_dim=token_dim,
+            dropout=dropout,
+        )
+
+        num_m = len(MODALITY_ORDER)
+        if fusion_type == "cross_attn":
+            self.fusion = FleximodalCrossAttentionMoE(
+                token_dim=token_dim,
+                num_modalities=num_m,
+                num_heads=num_heads,
+                dropout=dropout,
+            )
+        elif fusion_type == "mps":
+            self.fusion = MPSTensorFusion(
+                token_dim=token_dim,
+                num_modalities=num_m,
+                phys_dim=8,
+                bond_dim=mps_bond_dim,
+            )
+        elif fusion_type == "vqc":
+            self.fusion = LocalObservableVQCFusion(
+                token_dim=token_dim,
+                num_modalities=num_m,
+                n_qubits=vqc_qubits,
+                n_layers=vqc_layers,
+            )
+        else:
+            raise ValueError(f"Unsupported fusion_type: {fusion_type}")
+
+        self.temporal = ContinuousTimeMTANDTCN(
+            d_model=token_dim,
+            num_heads=num_heads,
+            dilations=dilations,
+            dropout=dropout,
+        )
+        self.classifier = nn.Sequential(
+            nn.LayerNorm(token_dim),
+            nn.Dropout(dropout),
+            nn.Linear(token_dim, token_dim // 2),
+            nn.GELU(),
+            nn.Linear(token_dim // 2, 1),
+        )
