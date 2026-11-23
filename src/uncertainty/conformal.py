@@ -13,3 +13,12 @@ from typing import Dict, List, Sequence, Tuple
 import numpy as np
 
 
+def _conformal_quantile(scores: np.ndarray, alpha: float) -> float:
+    """Exact finite-sample split conformal quantile ceil((n + 1) * (1 - alpha)) / n."""
+    n = len(scores)
+    if n == 0:
+        return 1.0
+    level = np.ceil((n + 1) * (1.0 - alpha)) / float(n)
+    if level >= 1.0:
+        return 1.0
+    return float(np.quantile(scores, level, method="higher"))
