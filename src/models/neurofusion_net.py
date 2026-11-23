@@ -248,3 +248,21 @@ class QNeuroFusionTrainer:
             out = self.model(batch, self.device)
             logits_all.append(out["logits"].cpu())
         return torch.cat(logits_all, dim=0)
+
+    def calibrate_temperature(self, cal_trajectories: Sequence[PatientTrajectory]) -> float:
+        """Fit post-hoc Platt / Temperature scaling scalar T > 0 on calibration split."""
+        logits = self._raw_logits(cal_trajectories)
+        labels = torch.tensor([t.label for t in cal_trajectories], dtype=torch.float32)
+        log_temp = nn.Parameter(torch.zeros(1))
+        opt = torch.optim.LBFGS([log_temp], lr=0.1, max_iter=40)
+
+        def _closure():
+            opt.zero_grad()
+            temp = torch.exp(log_temp).clamp(min=0.2, max=5.0)
+            loss = nn.functional.binary_cross_entropy_with_logits(logits / temp, labels)
+            loss.backward()
+            return loss
+
+        opt.step(_closure)
+        self.temperature = float(torch.exp(log_temp).clamp(min=0.2, max=5.0).item())
+        return self.temperature
