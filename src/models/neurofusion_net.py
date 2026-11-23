@@ -266,3 +266,9 @@ class QNeuroFusionTrainer:
         opt.step(_closure)
         self.temperature = float(torch.exp(log_temp).clamp(min=0.2, max=5.0).item())
         return self.temperature
+
+    @torch.no_grad()
+    def predict_proba(self, trajectories: Sequence[PatientTrajectory]) -> np.ndarray:
+        logits = self._raw_logits(trajectories)
+        probs = torch.sigmoid(logits / self.temperature).numpy()
+        return np.clip(probs, 1e-6, 1.0 - 1e-6).astype(np.float64)
