@@ -114,3 +114,43 @@ class QNeuroFusionNet(nn.Module):
             "visit_weights": visit_weights,
             "align_loss": align_loss,
         }
+
+
+class QNeuroFusionTrainer:
+    """Curriculum missing-modality trainer with temperature scaling & VoI explainability."""
+
+    def __init__(
+        self,
+        fusion_type: str = "cross_attn",
+        shared_dim: int = 24,
+        specific_dim: int = 24,
+        token_dim: int = 32,
+        mps_bond_dim: int = 8,
+        vqc_qubits: int = 8,
+        vqc_layers: int = 2,
+        epochs: int = 42,
+        batch_size: int = 32,
+        lr: float = 1.5e-3,
+        jsd_weight: float = 0.10,
+        coral_weight: float = 0.08,
+        curriculum_max_drop: float = 0.50,
+        seed: int = 42,
+    ) -> None:
+        self.fusion_type = fusion_type
+        self.shared_dim = shared_dim
+        self.specific_dim = specific_dim
+        self.token_dim = token_dim
+        self.mps_bond_dim = mps_bond_dim
+        self.vqc_qubits = vqc_qubits
+        self.vqc_layers = vqc_layers
+        self.epochs = epochs
+        self.batch_size = batch_size
+        self.lr = lr
+        self.jsd_weight = jsd_weight
+        self.coral_weight = coral_weight
+        self.curriculum_max_drop = curriculum_max_drop
+        self.seed = seed
+
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.model: Optional[QNeuroFusionNet] = None
+        self.temperature: float = 1.0
