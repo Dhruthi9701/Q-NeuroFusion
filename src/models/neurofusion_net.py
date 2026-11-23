@@ -272,3 +272,60 @@ class QNeuroFusionTrainer:
         logits = self._raw_logits(trajectories)
         probs = torch.sigmoid(logits / self.temperature).numpy()
         return np.clip(probs, 1e-6, 1.0 - 1e-6).astype(np.float64)
+
+    @torch.no_grad()
+    def explain_patient(self, trajectory: PatientTrajectory, mc_samples: int = 12) -> Dict[str, object]:
+        """Generate rich clinical/assistive explainability payload for a single patient."""
+        assert self.model is not None
+        self.model.eval()
+        batch = collate_trajectories([trajectory])
+        det_out = self.model(batch, self.device)
+        base_prob = float(torch.sigmoid(det_out["logits"] / self.temperature).cpu().item())
+
+        mod_w = det_out["mod_weights"][0].cpu().numpy()  # (T, M)
+        vis_w = det_out["visit_weights"][0].cpu().numpy()  # (T,)
+        avg_mod_salience = (mod_w * vis_w[:, None]).sum(axis=0)
+
+        # Epistemic uncertainty via Monte-Carlo Dropout passes
+        self.model.train()
+        mc_probs = []
+        for _ in range(mc_samples):
+            mc_out = self.model(batch, self.device)
+            mc_probs.append(float(torch.sigmoid(mc_out["logits"] / self.temperature).cpu().item()))
+        self.model.eval()
+        epistemic_std = float(np.std(mc_probs))
+
+        # Value-of-Information (VoI): simulate acquiring missing modalities vs dropping observed ones
+        modality_status = {}
+        missing_recommendations = []
+        for idx, m in enumerate(MODALITY_ORDER):
+            is_obs = bool(trajectory.modality_masks[m][-1] > 0.5)
+            modality_status[m] = {
+                "observed_at_latest": is_obs,
+                "salience_weight": round(float(avg_mod_salience[idx]), 4),
+            }
+            if not is_obs:
+                # Counterfactual sensitivity probe across standardized population quantiles {-1, 0, +1}
+                cf_probs = []
+                for z_probe in (-1.0, 0.0, 1.0):
+                    tr_cf = copy.deepcopy(trajectory)
+                    tr_cf.features[m][-1, :] = z_probe
+                    tr_cf.feature_masks[m][-1, :] = 1.0
+                    tr_cf.modality_masks[m][-1] = 1.0
+                    cf_b = collate_trajectories([tr_cf])
+                    cf_logit = self.model(cf_b, self.device)["logits"]
+                    cf_probs.append(float(torch.sigmoid(cf_logit / self.temperature).cpu().item()))
+                voi_swing = float(max(cf_probs) - min(cf_probs))
+                missing_recommendations.append({"modality": m, "expected_risk_swing": round(voi_swing, 4)})
+
+        missing_recommendations.sort(key=lambda d: d["expected_risk_swing"], reverse=True)
+
+        return {
+            "subject_id": trajectory.subject_id,
+            "predicted_risk": round(base_prob, 4),
+            "epistemic_uncertainty_std": round(epistemic_std, 4),
+            "visit_times_years": [round(float(t), 2) for t in trajectory.times_years],
+            "visit_importance": [round(float(w), 4) for w in vis_w],
+            "modality_breakdown": modality_status,
+            "recommended_next_tests": missing_recommendations,
+        }
