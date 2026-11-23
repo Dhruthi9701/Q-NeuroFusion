@@ -38,3 +38,31 @@ class MondrianConformalTriage:
         self.min_group_cal_size = int(min_group_cal_size)
         self.global_q: float = 0.90
         self.group_q: Dict[str, float] = {}
+
+    def calibrate(
+        self,
+        y_cal: Sequence[int] | np.ndarray,
+        prob_cal: Sequence[float] | np.ndarray,
+        strata_cal: Sequence[str],
+    ) -> "MondrianConformalTriage":
+        yt = np.asarray(y_cal, dtype=np.int64)
+        yp = np.clip(np.asarray(prob_cal, dtype=np.float64), 1e-6, 1.0 - 1e-6)
+        st = np.asarray(strata_cal)
+
+        # Nonconformity score s(x, y) = 1 - p_hat(y | x)
+        p_true = np.where(yt == 1, yp, 1.0 - yp)
+        scores = 1.0 - p_true
+        self.global_q = _conformal_quantile(scores, self.alpha)
+
+        self.group_q = {}
+        if self.mondrian:
+            for grp in np.unique(st):
+                grp_scores = scores[st == grp]
+                if len(grp_scores) >= self.min_group_cal_size:
+                    self.group_q[str(grp)] = _conformal_quantile(grp_scores, self.alpha)
+                else:
+                    # Conservative max shrinkage when calibration subgroup is tiny
+                    grp_q = _conformal_quantile(grp_scores, self.alpha)
+                    self.group_q[str(grp)] = max(self.global_q, grp_q)
+
+        return self
