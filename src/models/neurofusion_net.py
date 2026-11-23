@@ -92,3 +92,25 @@ class QNeuroFusionNet(nn.Module):
             nn.GELU(),
             nn.Linear(token_dim // 2, 1),
         )
+
+    def forward(self, batch: Dict[str, object], device: torch.device) -> Dict[str, torch.Tensor]:
+        feats = {m: batch["features"][m].to(device) for m in MODALITY_ORDER}
+        f_masks = {m: batch["feature_masks"][m].to(device) for m in MODALITY_ORDER}
+        m_masks = {m: batch["modality_masks"][m].to(device) for m in MODALITY_ORDER}
+        times = batch["times"].to(device)
+        deltas = batch["deltas"].to(device)
+        visit_mask = batch["visit_mask"].to(device)
+
+        tokens, mod_mask_stack, align_loss = self.tokenizer(feats, f_masks, m_masks, visit_mask)
+        visit_embeds, mod_weights = self.fusion(tokens, mod_mask_stack)
+        traj_repr, seq_out, visit_weights = self.temporal(visit_embeds, times, deltas, visit_mask)
+        logits = self.classifier(traj_repr).squeeze(-1)
+
+        return {
+            "logits": logits,
+            "traj_repr": traj_repr,
+            "seq_out": seq_out,
+            "mod_weights": mod_weights,
+            "visit_weights": visit_weights,
+            "align_loss": align_loss,
+        }
