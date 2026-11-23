@@ -22,3 +22,19 @@ def _conformal_quantile(scores: np.ndarray, alpha: float) -> float:
     if level >= 1.0:
         return 1.0
     return float(np.quantile(scores, level, method="higher"))
+
+
+class MondrianConformalTriage:
+    """Group-conditional (Mondrian) or Marginal Split Conformal Selective Classifier."""
+
+    def __init__(
+        self,
+        alpha: float = 0.10,
+        mondrian: bool = True,
+        min_group_cal_size: int = 8,
+    ) -> None:
+        self.alpha = float(alpha)
+        self.mondrian = bool(mondrian)
+        self.min_group_cal_size = int(min_group_cal_size)
+        self.global_q: float = 0.90
+        self.group_q: Dict[str, float] = {}
