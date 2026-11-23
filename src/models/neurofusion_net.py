@@ -165,3 +165,74 @@ class QNeuroFusionTrainer:
             vqc_qubits=self.vqc_qubits,
             vqc_layers=self.vqc_layers,
         ).to(self.device)
+
+    def fit(
+        self,
+        train_trajectories: Sequence[PatientTrajectory],
+        val_trajectories: Optional[Sequence[PatientTrajectory]] = None,
+        unlabeled_target_trajectories: Optional[Sequence[PatientTrajectory]] = None,
+    ) -> "QNeuroFusionTrainer":
+        torch.manual_seed(self.seed)
+        np.random.seed(self.seed)
+
+        self.model = self._build_model()
+        pos = sum(t.label for t in train_trajectories)
+        neg = max(1, len(train_trajectories) - pos)
+        pos_weight = torch.tensor([min(4.0, max(0.5, neg / max(1, pos)))], device=self.device)
+        bce = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
+
+        optimizer = torch.optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=5e-4)
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, self.epochs))
+
+        target_loader = None
+        if unlabeled_target_trajectories:
+            t_ds = TrajectoryDataset(unlabeled_target_trajectories, training_mod_drop_prob=0.0)
+            target_loader = DataLoader(t_ds, batch_size=self.batch_size, shuffle=True, collate_fn=collate_trajectories)
+
+        best_val_loss = float("inf")
+        best_state = None
+
+        for ep in range(self.epochs):
+            # Curriculum modality dropout: ramps smoothly from 0 -> curriculum_max_drop
+            drop_p = self.curriculum_max_drop * min(1.0, ep / max(1.0, 0.7 * self.epochs))
+            train_ds = TrajectoryDataset(train_trajectories, training_mod_drop_prob=drop_p)
+            loader = DataLoader(train_ds, batch_size=self.batch_size, shuffle=True, collate_fn=collate_trajectories)
+            target_iter = iter(target_loader) if target_loader is not None else None
+
+            self.model.train()
+            for batch in loader:
+                optimizer.zero_grad()
+                out = self.model(batch, self.device)
+                cls_loss = bce(out["logits"], batch["labels"].to(self.device))
+                loss = cls_loss + self.jsd_weight * out["align_loss"]
+
+                if target_iter is not None:
+                    try:
+                        t_batch = next(target_iter)
+                    except StopIteration:
+                        target_iter = iter(target_loader)
+                        t_batch = next(target_iter)
+                    t_out = self.model(t_batch, self.device)
+                    loss = loss + self.coral_weight * coral_alignment_loss(out["traj_repr"], t_out["traj_repr"])
+
+                loss.backward()
+                nn.utils.clip_grad_norm_(self.model.parameters(), 2.0)
+                optimizer.step()
+
+            scheduler.step()
+
+            if val_trajectories is not None and len(val_trajectories) >= 8:
+                val_logits = self._raw_logits(val_trajectories)
+                val_y = torch.tensor([t.label for t in val_trajectories], dtype=torch.float32)
+                v_loss = float(nn.functional.binary_cross_entropy_with_logits(val_logits, val_y).item())
+                if v_loss < best_val_loss:
+                    best_val_loss = v_loss
+                    best_state = copy.deepcopy(self.model.state_dict())
+
+        if best_state is not None:
+            self.model.load_state_dict(best_state)
+
+        if val_trajectories is not None and len(val_trajectories) >= 8:
+            self.calibrate_temperature(val_trajectories)
+
+        return self
