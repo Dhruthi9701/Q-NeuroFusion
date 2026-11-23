@@ -154,3 +154,14 @@ class QNeuroFusionTrainer:
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.model: Optional[QNeuroFusionNet] = None
         self.temperature: float = 1.0
+
+    def _build_model(self) -> QNeuroFusionNet:
+        return QNeuroFusionNet(
+            shared_dim=self.shared_dim,
+            specific_dim=self.specific_dim,
+            token_dim=self.token_dim,
+            fusion_type=self.fusion_type,
+            mps_bond_dim=self.mps_bond_dim,
+            vqc_qubits=self.vqc_qubits,
+            vqc_layers=self.vqc_layers,
+        ).to(self.device)
