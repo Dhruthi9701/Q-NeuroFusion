@@ -236,3 +236,15 @@ class QNeuroFusionTrainer:
             self.calibrate_temperature(val_trajectories)
 
         return self
+
+    @torch.no_grad()
+    def _raw_logits(self, trajectories: Sequence[PatientTrajectory]) -> torch.Tensor:
+        assert self.model is not None
+        self.model.eval()
+        ds = TrajectoryDataset(trajectories, training_mod_drop_prob=0.0)
+        loader = DataLoader(ds, batch_size=64, shuffle=False, collate_fn=collate_trajectories)
+        logits_all = []
+        for batch in loader:
+            out = self.model(batch, self.device)
+            logits_all.append(out["logits"].cpu())
+        return torch.cat(logits_all, dim=0)
