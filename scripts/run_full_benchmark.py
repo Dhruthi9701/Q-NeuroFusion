@@ -145,3 +145,37 @@ def run_missingness_sweep(seed: int = 42) -> Dict[str, Dict[str, float]]:
             curve[name][f"drop_{int(dr * 100)}"] = round(m["auroc"], 4)
 
     return curve
+
+
+def run_sample_efficiency_fusion_ablation(seed: int = 42) -> Dict[str, Dict[str, float]]:
+    """Compare Cross-Attn, MPS Tensor Network, and Local-VQC across sample budgets."""
+    full_pool = generate_fleximodal_cohort(n_subjects=520, cohort_type="western_sim", seed=seed + 5)
+    sample_sizes = [100, 220, 400]
+    test_holdout = full_pool[400:]
+    y_te = np.array([t.label for t in test_holdout], dtype=np.int64)
+
+    fusions = {
+        "Cross-Attn + MoE": lambda s: QNeuroFusionTrainer(fusion_type="cross_attn", epochs=30, seed=s),
+        "MPS Tensor (chi=8)": lambda s: QNeuroFusionTrainer(fusion_type="mps", mps_bond_dim=8, epochs=30, seed=s),
+        "Local-VQC (6 Qubits)": lambda s: QNeuroFusionTrainer(fusion_type="vqc", vqc_qubits=6, vqc_layers=2, epochs=24, seed=s),
+    }
+    out: Dict[str, Dict[str, float]] = {k: {} for k in fusions}
+
+    for n_sub in sample_sizes:
+        sub = full_pool[:n_sub]
+        n_tr = int(0.78 * n_sub)
+        scaler = TrajectoryStandardizer().fit(sub[:n_tr])
+        tr_s = scaler.transform(sub[:n_tr])
+        cal_s = scaler.transform(sub[n_tr:])
+        te_s = scaler.transform(test_holdout)
+
+        for fname, builder in fusions.items():
+            aurocs = []
+            for rep in range(2):
+                model = builder(seed + rep * 13)
+                model.fit(tr_s, val_trajectories=cal_s)
+                probs = model.predict_proba(te_s)
+                aurocs.append(compute_binary_metrics(y_te, probs)["auroc"])
+            out[fname][f"N_{n_sub}"] = round(float(np.mean(aurocs)), 4)
+
+    return out
