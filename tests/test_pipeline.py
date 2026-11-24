@@ -44,3 +44,17 @@ def test_patient_splits_have_zero_subject_leakage():
                 assert not np.isnan(arr).any(), f"NaN found in modality {m}"
                 unobs = pat.feature_masks[m] < 0.5
                 assert np.allclose(arr[unobs], 0.0)
+
+
+def test_real_oasis2_download_and_cdr_leakage_guard():
+    trajs = load_oasis2_trajectories(exclude_cdr_leakage=True)
+    assert len(trajs) == 150
+    for tr in trajs:
+        assert tr.num_visits >= 1
+        assert np.all(np.diff(tr.times_years) >= -1e-6)
+        # Verify CDR (cognitive index 1) is strictly masked out to prevent target leakage
+        assert np.all(tr.feature_masks["cognitive"][:, 1] == 0.0)
+        assert np.all(tr.features["cognitive"][:, 1] == 0.0)
+        # Fluid & genetics should be cleanly marked absent
+        assert np.all(tr.modality_masks["fluid"] == 0.0)
+        assert np.all(tr.modality_masks["genetics"] == 0.0)
