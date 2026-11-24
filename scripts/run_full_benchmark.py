@@ -179,3 +179,82 @@ def run_sample_efficiency_fusion_ablation(seed: int = 42) -> Dict[str, Dict[str,
             out[fname][f"N_{n_sub}"] = round(float(np.mean(aurocs)), 4)
 
     return out
+
+
+def run_cross_cohort_and_mondrian_audit(seed: int = 42) -> Tuple[Dict[str, object], Dict[str, object]]:
+    """Evaluate Western -> Indian transfer + Mondrian Conformal Assistive Triage Fairness."""
+    western = generate_fleximodal_cohort(n_subjects=420, cohort_type="western_sim", seed=seed + 20)
+    indian = generate_fleximodal_cohort(n_subjects=420, cohort_type="indian_sim", seed=seed + 30)
+
+    # Split Indian cohort into Unlabeled Adaptation/Calibration (210) and Held-out Test (210)
+    ind_cal = indian[:210]
+    ind_test = indian[210:]
+    y_ind_cal = np.array([t.label for t in ind_cal], dtype=np.int64)
+    y_ind_test = np.array([t.label for t in ind_test], dtype=np.int64)
+    strata_cal = [t.edu_stratum for t in ind_cal]
+    strata_test = [t.edu_stratum for t in ind_test]
+
+    scaler = TrajectoryStandardizer().fit(western[:340])
+    w_tr = scaler.transform(western[:340])
+    w_val = scaler.transform(western[340:])
+    i_cal_norm = scaler.transform(ind_cal)
+    i_test_norm = scaler.transform(ind_test)
+
+    # 1. Zero-shot Naive Western Model on Indian Cohort
+    naive_model = QNeuroFusionTrainer(fusion_type="cross_attn", epochs=34, coral_weight=0.0, seed=seed)
+    naive_model.fit(w_tr, val_trajectories=w_val)
+    naive_probs_test = naive_model.predict_proba(i_test_norm)
+
+    # 2. Unsupervised CORAL-Adapted Model (uses unlabeled Indian features, zero Indian labels in training!)
+    coral_model = QNeuroFusionTrainer(fusion_type="cross_attn", epochs=34, coral_weight=0.15, seed=seed)
+    coral_model.fit(w_tr, val_trajectories=w_val, unlabeled_target_trajectories=i_cal_norm)
+    coral_probs_cal = coral_model.predict_proba(i_cal_norm)
+    coral_probs_test = coral_model.predict_proba(i_test_norm)
+
+    # 3. Fine-tuned Hybrid Indian + Western Model (for final Assistive Triage Deployment Bundle)
+    ind_scaler = TrajectoryStandardizer().fit(western[:300] + ind_cal[:140])
+    deploy_tr = ind_scaler.transform(western[:300] + ind_cal[:140])
+    deploy_cal = ind_scaler.transform(ind_cal[140:])
+    deploy_test = ind_scaler.transform(ind_test)
+
+    deploy_model = QNeuroFusionTrainer(fusion_type="cross_attn", epochs=36, curriculum_max_drop=0.55, seed=seed)
+    deploy_model.fit(deploy_tr, val_trajectories=deploy_cal)
+    dep_probs_cal = deploy_model.predict_proba(ind_scaler.transform(ind_cal))
+    dep_probs_test = deploy_model.predict_proba(deploy_test)
+
+    # Compare Marginal Split Conformal vs Mondrian Group-Conditional Conformal on Indian Cohort (alpha=0.10)
+    marg_cp = MondrianConformalTriage(alpha=0.10, mondrian=False).calibrate(y_ind_cal, coral_probs_cal, strata_cal)
+    marg_sets, marg_zones = marg_cp.predict_sets(coral_probs_test, strata_test)
+    marg_audit = evaluate_triage_and_fairness(y_ind_test, marg_sets, marg_zones, strata_test)
+
+    mond_cp = MondrianConformalTriage(alpha=0.10, mondrian=True).calibrate(y_ind_cal, coral_probs_cal, strata_cal)
+    mond_sets, mond_zones = mond_cp.predict_sets(coral_probs_test, strata_test)
+    mond_audit = evaluate_triage_and_fairness(y_ind_test, mond_sets, mond_zones, strata_test)
+
+    # Calibrate deployment Mondrian CP for the Assistive Dashboard
+    deploy_cp = MondrianConformalTriage(alpha=0.10, mondrian=True).calibrate(y_ind_cal, dep_probs_cal, strata_cal)
+
+    results = {
+        "western_to_indian_naive": {
+            **{k: round(v, 4) for k, v in compute_binary_metrics(y_ind_test, naive_probs_test).items()},
+            **{k: round(v, 4) for k, v in compute_subgroup_fairness_gaps(y_ind_test, naive_probs_test, strata_test).items()},
+        },
+        "western_to_indian_unsupervised_coral": {
+            **{k: round(v, 4) for k, v in compute_binary_metrics(y_ind_test, coral_probs_test).items()},
+            **{k: round(v, 4) for k, v in compute_subgroup_fairness_gaps(y_ind_test, coral_probs_test, strata_test).items()},
+        },
+        "hybrid_calibrated_indian_deployment": {
+            **{k: round(v, 4) for k, v in compute_binary_metrics(y_ind_test, dep_probs_test).items()},
+            **{k: round(v, 4) for k, v in compute_subgroup_fairness_gaps(y_ind_test, dep_probs_test, strata_test).items()},
+        },
+        "marginal_conformal_audit_alpha_0.10": marg_audit,
+        "mondrian_conformal_audit_alpha_0.10": mond_audit,
+    }
+
+    bundle = {
+        "scaler": ind_scaler,
+        "trainer": deploy_model,
+        "conformal": deploy_cp,
+        "demo_patients": ind_test[:12],
+    }
+    return results, bundle
