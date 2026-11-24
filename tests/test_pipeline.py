@@ -58,3 +58,24 @@ def test_real_oasis2_download_and_cdr_leakage_guard():
         # Fluid & genetics should be cleanly marked absent
         assert np.all(tr.modality_masks["fluid"] == 0.0)
         assert np.all(tr.modality_masks["genetics"] == 0.0)
+
+
+def test_strictly_causal_mtand_tcn_no_future_leakage():
+    torch.manual_seed(0)
+    mod = ContinuousTimeMTANDTCN(d_model=16, num_heads=4, dilations=(1, 2, 4), dropout=0.0)
+    mod.eval()
+
+    x_clean = torch.randn(2, 5, 16)
+    times = torch.tensor([[0.0, 0.5, 1.2, 2.1, 3.0], [0.0, 0.8, 1.9, 2.5, 3.6]])
+    deltas = torch.zeros_like(times)
+    deltas[:, 1:] = times[:, 1:] - times[:, :-1]
+    vmask = torch.ones(2, 5)
+
+    _, seq_clean, _ = mod(x_clean, times, deltas, vmask)
+
+    # Corrupt future visits t = 3, 4 massively and verify past states t = 0, 1, 2 are invariant!
+    x_corrupt = x_clean.clone()
+    x_corrupt[:, 3:, :] = 999.0
+    _, seq_corrupt, _ = mod(x_corrupt, times, deltas, vmask)
+
+    assert torch.allclose(seq_clean[:, :3, :], seq_corrupt[:, :3, :], atol=1e-5)
