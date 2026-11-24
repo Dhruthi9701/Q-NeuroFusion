@@ -92,5 +92,37 @@
       ],
       "delong_p_vs_cross_attn": 0.2267
     }
+  },
+  "missingness_stress_test": {
+    "XGBoost": {
+      "drop_0": 0.723,
+      "drop_30": 0.723,
+      "drop_60": 0.6672,
+      "drop_85": 0.6506
+    },
+    "GRU-D": {
+      "drop_0": 0.709,
+      "drop_30": 0.7197,
+      "drop_60": 0.639,
+      "drop_85": 0.5843
+    },
+    "Vanilla Transformer": {
+      "drop_0": 0.6697,
+      "drop_30": 0.658,
+      "drop_60": 0.604,
+      "drop_85": 0.5435
+    },
+    "Q-NeuroFusion (Cross-Attn)": {
+      "drop_0": 0.687,
+      "drop_30": 0.6831,
+      "drop_60": 0.5794,
+      "drop_85": 0.5531
+    },
+    "Q-NeuroFusion (MPS Tensor)": {
+      "drop_0": 0.697,
+      "drop_30": 0.6583,
+      "drop_60": 0.628,
+      "drop_85": 0.5502
+    }
   }
 }
