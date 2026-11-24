@@ -347,3 +347,55 @@ def render_publication_figures(all_results: Dict[str, object], fig_dir: Path) ->
     fig.tight_layout()
     fig.savefig(fig_dir / "fig4_mondrian_fairness.png", dpi=300)
     plt.close(fig)
+
+
+def main() -> None:
+    t0 = time.time()
+    out_dir = Path("outputs")
+    res_dir = out_dir / "results"
+    fig_dir = out_dir / "figures"
+    mod_dir = out_dir / "models"
+    res_dir.mkdir(parents=True, exist_ok=True)
+    mod_dir.mkdir(parents=True, exist_ok=True)
+
+    print("[1/5] Loading Real OASIS-2 Longitudinal Cohort & running 5-fold patient-level CV...")
+    oasis_trajs = load_oasis2_trajectories(exclude_cdr_leakage=True)
+    oasis_builders: Dict[str, Callable[[int], object]] = {
+        "XGBoost (Summary + Slopes)": lambda s: XGBoostBaseline(seed=s),
+        "CoxPH (3-Yr Survival)": lambda s: CoxPHBaseline(horizon_years=3.0),
+        "GRU-D (Irregular Decay RNN)": lambda s: TorchTemporalBaselineWrapper(arch="grud", epochs=32, seed=s),
+        "Vanilla Transformer": lambda s: TorchTemporalBaselineWrapper(arch="vanilla_transformer", epochs=32, seed=s),
+        "Q-NeuroFusion (Cross-Attn)": lambda s: QNeuroFusionTrainer(fusion_type="cross_attn", epochs=40, curriculum_max_drop=0.35, seed=s),
+        "Q-NeuroFusion (MPS Tensor)": lambda s: QNeuroFusionTrainer(fusion_type="mps", mps_bond_dim=8, epochs=40, curriculum_max_drop=0.35, seed=s),
+        "Q-NeuroFusion (Local-VQC 6q)": lambda s: QNeuroFusionTrainer(fusion_type="vqc", vqc_qubits=6, vqc_layers=2, epochs=28, curriculum_max_drop=0.35, seed=s),
+    }
+    oasis_summary = evaluate_cv_models(oasis_trajs, oasis_builders, n_splits=5, seed=42)
+
+    print("[2/5] Running Fleximodal Missingness Stress-Test Sweep (0% -> 85% modality dropout)...")
+    miss_summary = run_missingness_sweep(seed=42)
+
+    print("[3/5] Running Sample-Size Fusion Ablation & Quantum Concentration Diagnostics...")
+    sample_eff = run_sample_efficiency_fusion_ablation(seed=42)
+    q_diag = run_quantum_concentration_diagnostics(qubit_grid=(4, 6, 8, 10, 12), n_pairs=24, n_grad_trials=20, n_layers=3, seed=42)
+
+    print("[4/5] Running Western -> Indian CORAL Domain Adaptation & Mondrian Conformal Audit...")
+    transfer_and_conformal, deploy_bundle = run_cross_cohort_and_mondrian_audit(seed=42)
+
+    all_results = {
+        "runtime_seconds": round(time.time() - t0, 2),
+        "oasis2_5fold_cv": oasis_summary,
+        "missingness_stress_test": miss_summary,
+        "sample_efficiency_fusion_ablation": sample_eff,
+        "quantum_concentration_diagnostics": q_diag,
+        "indian_transfer_and_conformal": transfer_and_conformal,
+    }
+
+    summary_path = res_dir / "benchmark_summary.json"
+    summary_path.write_text(json.dumps(all_results, indent=2), encoding="utf-8")
+
+    with (mod_dir / "assistive_triage_bundle.pkl").open("wb") as f:
+        pickle.dump(deploy_bundle, f)
+
+    print("[5/5] Rendering 300-DPI publication figures...")
+    render_publication_figures(all_results, fig_dir)
+    print(f"Done in {all_results['runtime_seconds']}s! Saved results to {summary_path}")
