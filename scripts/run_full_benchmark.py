@@ -99,3 +99,49 @@ def evaluate_cv_models(
         del summary[name]["_oof_probs"]
 
     return summary
+
+
+def run_missingness_sweep(seed: int = 42) -> Dict[str, Dict[str, float]]:
+    """Stress-test models across 0%, 30%, 60%, and 85% inference modality dropout."""
+    cohort = generate_fleximodal_cohort(n_subjects=360, cohort_type="western_sim", seed=seed, override_missing_rate=0.05)
+    folds = get_patient_kfold_splits(cohort, n_splits=3, cal_fraction=0.22, seed=seed)
+    drop_rates = [0.0, 0.30, 0.60, 0.85]
+
+    builders: Dict[str, Callable[[int], object]] = {
+        "XGBoost": lambda s: XGBoostBaseline(seed=s),
+        "GRU-D": lambda s: TorchTemporalBaselineWrapper(arch="grud", epochs=28, seed=s),
+        "Vanilla Transformer": lambda s: TorchTemporalBaselineWrapper(arch="vanilla_transformer", epochs=28, seed=s),
+        "Q-NeuroFusion (Cross-Attn)": lambda s: QNeuroFusionTrainer(fusion_type="cross_attn", epochs=34, curriculum_max_drop=0.55, seed=s),
+        "Q-NeuroFusion (MPS Tensor)": lambda s: QNeuroFusionTrainer(fusion_type="mps", mps_bond_dim=8, epochs=34, curriculum_max_drop=0.55, seed=s),
+    }
+
+    curve: Dict[str, Dict[str, float]] = {name: {} for name in builders}
+    y_all = np.array([t.label for t in cohort], dtype=np.int64)
+    oof_by_drop: Dict[float, Dict[str, np.ndarray]] = {
+        dr: {name: np.zeros(len(cohort), dtype=np.float64) for name in builders} for dr in drop_rates
+    }
+
+    for fold_idx, (train_idx, cal_idx, test_idx) in enumerate(folds):
+        scaler = TrajectoryStandardizer().fit([cohort[i] for i in train_idx])
+        tr_norm = scaler.transform([cohort[i] for i in train_idx])
+        cal_norm = scaler.transform([cohort[i] for i in cal_idx])
+        te_clean = scaler.transform([cohort[i] for i in test_idx])
+        dev_norm = tr_norm + cal_norm
+
+        for name, builder in builders.items():
+            model = builder(seed + fold_idx)
+            if isinstance(model, QNeuroFusionTrainer):
+                model.fit(tr_norm, val_trajectories=cal_norm)
+            else:
+                model.fit(dev_norm)
+
+            for dr in drop_rates:
+                te_dropped = apply_modality_dropout(te_clean, drop_prob=dr, seed=seed + int(dr * 100) + fold_idx)
+                oof_by_drop[dr][name][test_idx] = model.predict_proba(te_dropped)
+
+    for name in builders:
+        for dr in drop_rates:
+            m = compute_binary_metrics(y_all, oof_by_drop[dr][name])
+            curve[name][f"drop_{int(dr * 100)}"] = round(m["auroc"], 4)
+
+    return curve
