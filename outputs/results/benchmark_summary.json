@@ -1,0 +1,96 @@
+{
+  "runtime_seconds": 991.0,
+  "oasis2_5fold_cv": {
+    "XGBoost (Summary + Slopes)": {
+      "auroc": 0.9174,
+      "auprc": 0.9369,
+      "sensitivity": 0.8333,
+      "specificity": 0.8333,
+      "brier": 0.1138,
+      "ece": 0.0896,
+      "auroc_ci95": [
+        0.867,
+        0.9576
+      ],
+      "delong_p_vs_cross_attn": 0.0498
+    },
+    "CoxPH (3-Yr Survival)": {
+      "auroc": 0.8675,
+      "auprc": 0.8922,
+      "sensitivity": 0.5513,
+      "specificity": 0.9722,
+      "brier": 0.1685,
+      "ece": 0.1281,
+      "auroc_ci95": [
+        0.8121,
+        0.9199
+      ],
+      "delong_p_vs_cross_attn": 0.8509
+    },
+    "GRU-D (Irregular Decay RNN)": {
+      "auroc": 0.9181,
+      "auprc": 0.926,
+      "sensitivity": 0.8333,
+      "specificity": 0.8333,
+      "brier": 0.1214,
+      "ece": 0.0668,
+      "auroc_ci95": [
+        0.8711,
+        0.955
+      ],
+      "delong_p_vs_cross_attn": 0.0434
+    },
+    "Vanilla Transformer": {
+      "auroc": 0.9183,
+      "auprc": 0.9363,
+      "sensitivity": 0.8077,
+      "specificity": 0.875,
+      "brier": 0.122,
+      "ece": 0.1036,
+      "auroc_ci95": [
+        0.8736,
+        0.9539
+      ],
+      "delong_p_vs_cross_attn": 0.0489
+    },
+    "Q-NeuroFusion (Cross-Attn)": {
+      "auroc": 0.8729,
+      "auprc": 0.8875,
+      "sensitivity": 0.7949,
+      "specificity": 0.7778,
+      "brier": 0.1538,
+      "ece": 0.0859,
+      "auroc_ci95": [
+        0.816,
+        0.9249
+      ],
+      "delong_p_vs_cross_attn": 1.0
+    },
+    "Q-NeuroFusion (MPS Tensor)": {
+      "auroc": 0.9003,
+      "auprc": 0.9217,
+      "sensitivity": 0.7821,
+      "specificity": 0.8194,
+      "brier": 0.1382,
+      "ece": 0.1024,
+      "auroc_ci95": [
+        0.8451,
+        0.9468
+      ],
+      "delong_p_vs_cross_attn": 0.0877
+    },
+    "Q-NeuroFusion (Local-VQC 6q)": {
+      "auroc": 0.8944,
+      "auprc": 0.9113,
+      "sensitivity": 0.7949,
+      "specificity": 0.8333,
+      "brier": 0.1345,
+      "ece": 0.0651,
+      "auroc_ci95": [
+        0.8355,
+        0.9445
+      ],
+      "delong_p_vs_cross_attn": 0.2267
+    }
+  }
+}
