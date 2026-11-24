@@ -126,3 +126,21 @@ def test_all_fusion_backbones_forward_backward_and_explain(fusion_type: str):
 
     expl = trainer.explain_patient(copy.deepcopy(test_tr[0]), mc_samples=4)
     assert "predicted_risk" in expl and "recommended_next_tests" in expl
+
+
+def test_mondrian_conformal_coverage_and_delong():
+    rng = np.random.default_rng(99)
+    n = 600
+    strata = rng.choice(["low_edu", "mid_edu", "high_edu"], size=n, p=[0.3, 0.4, 0.3])
+    y = rng.binomial(1, 0.4, size=n)
+    good_probs = np.clip(np.where(y == 1, rng.beta(5, 2, size=n), rng.beta(2, 5, size=n)), 0.01, 0.99)
+    rand_probs = rng.uniform(0.01, 0.99, size=n)
+
+    dl = delong_roc_test(y, good_probs, rand_probs)
+    assert dl["auc_a"] > 0.80 and dl["p_value"] < 1e-6
+
+    mcp = MondrianConformalTriage(alpha=0.10, mondrian=True).calibrate(y[:300], good_probs[:300], strata[:300])
+    psets, zones = mcp.predict_sets(good_probs[300:], strata[300:])
+    audit = evaluate_triage_and_fairness(y[300:], psets, zones, strata[300:])
+    assert audit["overall_coverage"] >= 0.85
+    assert audit["worst_group_coverage"] >= 0.80
