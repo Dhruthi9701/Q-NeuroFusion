@@ -258,3 +258,92 @@ def run_cross_cohort_and_mondrian_audit(seed: int = 42) -> Tuple[Dict[str, objec
         "demo_patients": ind_test[:12],
     }
     return results, bundle
+
+
+def render_publication_figures(all_results: Dict[str, object], fig_dir: Path) -> None:
+    """Generate clean, publication-grade 300-DPI figures summarizing all 4 experiments."""
+    fig_dir.mkdir(parents=True, exist_ok=True)
+    plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.right": False})
+
+    # Fig 1: Real OASIS-2 Longitudinal CV Benchmark
+    oasis_res = all_results["oasis2_5fold_cv"]
+    names = list(oasis_res.keys())
+    aurocs = [oasis_res[k]["auroc"] for k in names]
+    ci_lows = [oasis_res[k]["auroc"] - oasis_res[k]["auroc_ci95"][0] for k in names]
+    ci_highs = [oasis_res[k]["auroc_ci95"][1] - oasis_res[k]["auroc"] for k in names]
+
+    fig, ax = plt.subplots(figsize=(8.5, 4.4))
+    colors = ["#64748b", "#64748b", "#475569", "#475569", "#0f766e", "#0284c7", "#7c3aed"]
+    y_pos = np.arange(len(names))
+    ax.barh(y_pos, aurocs, xerr=[ci_lows, ci_highs], color=colors[: len(names)], alpha=0.88, capsize=4)
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels(names)
+    ax.invert_yaxis()
+    ax.set_xlim(0.50, 0.96)
+    ax.set_xlabel("Out-of-Fold AUROC (with 95% Stratified Bootstrap CI)")
+    ax.set_title("Real OASIS-2 Longitudinal Cohort (N=150, Leak-Free CDR-Masked 5-Fold CV)")
+    for i, v in enumerate(aurocs):
+        ax.text(v + 0.008, i, f"{v:.3f}", va="center", fontweight="bold", fontsize=9)
+    fig.tight_layout()
+    fig.savefig(fig_dir / "fig1_oasis2_benchmark.png", dpi=300)
+    plt.close(fig)
+
+    # Fig 2: Modality Missingness Stress-Test Curve
+    miss_res = all_results["missingness_stress_test"]
+    rates = [0, 30, 60, 85]
+    fig, ax = plt.subplots(figsize=(7.2, 4.4))
+    markers = ["o", "s", "^", "D", "P"]
+    for idx, (m_name, vals) in enumerate(miss_res.items()):
+        ys = [vals[f"drop_{r}"] for r in rates]
+        lw = 2.6 if "Q-NeuroFusion" in m_name else 1.6
+        ls = "-" if "Q-NeuroFusion" in m_name else "--"
+        ax.plot(rates, ys, marker=markers[idx % len(markers)], linewidth=lw, linestyle=ls, label=m_name)
+    ax.set_xlabel("Simulated Inference Modality Dropout Rate (%)")
+    ax.set_ylabel("Out-of-Fold AUROC")
+    ax.set_title("Fleximodal Robustness Under Arbitrary Modality Missingness")
+    ax.grid(alpha=0.25)
+    ax.legend(frameon=False)
+    fig.tight_layout()
+    fig.savefig(fig_dir / "fig2_missingness_robustness.png", dpi=300)
+    plt.close(fig)
+
+    # Fig 3: Quantum Kernel & Gradient Concentration Diagnostics (Thanasilp et al., Nat. Commun. 2024)
+    q_diag = all_results["quantum_concentration_diagnostics"]
+    qs = [d["n_qubits"] for d in q_diag]
+    k_var = [max(1e-8, d["kernel_offdiag_var"]) for d in q_diag]
+    loc_g = [max(1e-8, d["local_z_grad_var"]) for d in q_diag]
+    glob_g = [max(1e-8, d["global_z_grad_var"]) for d in q_diag]
+
+    fig, ax = plt.subplots(figsize=(7.2, 4.4))
+    ax.semilogy(qs, k_var, "o-", linewidth=2.2, color="#7c3aed", label="ZZFeatureMap Kernel Var K(x, x')")
+    ax.semilogy(qs, loc_g, "s-", linewidth=2.2, color="#0f766e", label="Local Pauli-Z VQC Grad Var (Ours)")
+    ax.semilogy(qs, glob_g, "^--", linewidth=2.0, color="#dc2626", label="Global Pauli-Z^n VQC Grad Var (Barren Plateau)")
+    ax.set_xlabel("Number of Qubits (n)")
+    ax.set_ylabel("Variance (Log Scale)")
+    ax.set_title("Empirical Verification of Quantum Concentration & Local-Observable Mitigation")
+    ax.grid(alpha=0.25, which="both")
+    ax.legend(frameon=False)
+    fig.tight_layout()
+    fig.savefig(fig_dir / "fig3_quantum_concentration.png", dpi=300)
+    plt.close(fig)
+
+    # Fig 4: Marginal vs Mondrian Conformal Subgroup Coverage across Education/Literacy Strata
+    marg_sub = all_results["indian_transfer_and_conformal"]["marginal_conformal_audit_alpha_0.10"]["subgroups"]
+    mond_sub = all_results["indian_transfer_and_conformal"]["mondrian_conformal_audit_alpha_0.10"]["subgroups"]
+    groups = [g for g in ["low_edu", "mid_edu", "high_edu"] if g in marg_sub and g in mond_sub]
+    x = np.arange(len(groups))
+    w = 0.34
+
+    fig, ax = plt.subplots(figsize=(7.0, 4.3))
+    ax.bar(x - w / 2, [marg_sub[g]["empirical_coverage"] for g in groups], width=w, color="#94a3b8", label="Standard Marginal Conformal")
+    ax.bar(x + w / 2, [mond_sub[g]["empirical_coverage"] for g in groups], width=w, color="#0f766e", label="Mondrian Group-Conditional (Ours)")
+    ax.axhline(0.90, color="#dc2626", linestyle="--", linewidth=1.6, label="Target 90% Safety Guarantee (1 - alpha)")
+    ax.set_xticks(x)
+    ax.set_xticklabels(["Low Literacy / <=8y", "Mid Education (9-14y)", "High Education (15y+)"])
+    ax.set_ylim(0.70, 1.02)
+    ax.set_ylabel("Empirical Subgroup Coverage")
+    ax.set_title("Assistive Triage Fairness Across Education / Literacy Strata")
+    ax.legend(frameon=False, loc="lower right")
+    fig.tight_layout()
+    fig.savefig(fig_dir / "fig4_mondrian_fairness.png", dpi=300)
+    plt.close(fig)
