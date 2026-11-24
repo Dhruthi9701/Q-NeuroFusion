@@ -144,3 +144,10 @@ def test_mondrian_conformal_coverage_and_delong():
     audit = evaluate_triage_and_fairness(y[300:], psets, zones, strata[300:])
     assert audit["overall_coverage"] >= 0.85
     assert audit["worst_group_coverage"] >= 0.80
+
+
+def test_quantum_concentration_diagnostics_runs():
+    res = run_quantum_concentration_diagnostics(qubit_grid=(4, 8), n_pairs=10, n_grad_trials=8, n_layers=2, seed=3)
+    assert len(res) == 2
+    # Off-diagonal kernel variance and global gradient variance should drop at larger qubit count
+    assert res[1]["kernel_offdiag_var"] < res[0]["kernel_offdiag_var"]
