@@ -399,3 +399,7 @@ def main() -> None:
     print("[5/5] Rendering 300-DPI publication figures...")
     render_publication_figures(all_results, fig_dir)
     print(f"Done in {all_results['runtime_seconds']}s! Saved results to {summary_path}")
+
+
+if __name__ == "__main__":
+    main()
