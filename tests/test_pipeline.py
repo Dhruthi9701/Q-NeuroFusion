@@ -79,3 +79,50 @@ def test_strictly_causal_mtand_tcn_no_future_leakage():
     _, seq_corrupt, _ = mod(x_corrupt, times, deltas, vmask)
 
     assert torch.allclose(seq_clean[:, :3, :], seq_corrupt[:, :3, :], atol=1e-5)
+
+
+@pytest.mark.parametrize("fusion_type", ["cross_attn", "mps", "vqc"])
+def test_all_fusion_backbones_forward_backward_and_explain(fusion_type: str):
+    cohort = generate_fleximodal_cohort(n_subjects=24, cohort_type="indian_sim", seed=11)
+    scaler = TrajectoryStandardizer().fit(cohort[:16])
+    train_tr = scaler.transform(cohort[:16])
+    test_tr = scaler.transform(cohort[16:])
+
+    net = QNeuroFusionNet(
+        shared_dim=12,
+        specific_dim=12,
+        token_dim=16,
+        num_heads=4,
+        fusion_type=fusion_type,
+        mps_bond_dim=4,
+        vqc_qubits=4,
+        vqc_layers=1,
+    )
+    batch = collate_trajectories(train_tr[:6])
+    out = net(batch, torch.device("cpu"))
+    loss = torch.nn.functional.binary_cross_entropy_with_logits(out["logits"], batch["labels"]) + 0.1 * out["align_loss"]
+    loss.backward()
+
+    assert torch.isfinite(loss)
+    grad_norms = [p.grad.norm().item() for p in net.parameters() if p.grad is not None]
+    assert len(grad_norms) > 0 and sum(grad_norms) > 0.0
+
+    trainer = QNeuroFusionTrainer(
+        fusion_type=fusion_type,
+        shared_dim=12,
+        specific_dim=12,
+        token_dim=16,
+        mps_bond_dim=4,
+        vqc_qubits=4,
+        vqc_layers=1,
+        epochs=2,
+        batch_size=8,
+        seed=11,
+    ).fit(train_tr, val_trajectories=test_tr)
+
+    probs = trainer.predict_proba(test_tr)
+    assert probs.shape == (len(test_tr),)
+    assert np.all((probs > 0.0) & (probs < 1.0))
+
+    expl = trainer.explain_patient(copy.deepcopy(test_tr[0]), mc_samples=4)
+    assert "predicted_risk" in expl and "recommended_next_tests" in expl
