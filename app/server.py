@@ -17,3 +17,14 @@ BUNDLE_PATH = Path("outputs/models/assistive_triage_bundle.pkl")
 _BUNDLE: Dict[str, object] = {}
 
 
+def _get_bundle() -> Dict[str, object]:
+    global _BUNDLE
+    if not _BUNDLE:
+        if not BUNDLE_PATH.exists():
+            raise RuntimeError(
+                "Model bundle not found at outputs/models/assistive_triage_bundle.pkl. "
+                "Run `python scripts/run_full_benchmark.py` first."
+            )
+        with BUNDLE_PATH.open("rb") as f:
+            _BUNDLE = pickle.load(f)
+    return _BUNDLE
