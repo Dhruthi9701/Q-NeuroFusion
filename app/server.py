@@ -40,3 +40,26 @@ ZONE_LABELS = {
 @app.route("/")
 def index():
     return render_template("index.html")
+
+
+@app.route("/api/demo_patients", methods=["GET"])
+def list_demo_patients():
+    bundle = _get_bundle()
+    demos: List[PatientTrajectory] = list(bundle["demo_patients"])
+    # Also attach 4 real OASIS-2 longitudinal patients for real-data walkthrough
+    oasis_demos = load_oasis2_trajectories(exclude_cdr_leakage=True)[:4]
+    all_pats = demos[:6] + oasis_demos
+
+    items = []
+    for idx, p in enumerate(all_pats):
+        items.append(
+            {
+                "index": idx,
+                "subject_id": p.subject_id,
+                "cohort": p.cohort,
+                "num_visits": p.num_visits,
+                "edu_stratum": p.edu_stratum,
+                "ground_truth_label": int(p.label),
+            }
+        )
+    return jsonify({"patients": items})
