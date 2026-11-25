@@ -87,3 +87,78 @@ def evaluate_demo(idx: int):
     expl["cohort"] = raw_pat.cohort
     expl["ground_truth_label"] = int(raw_pat.label)
     return jsonify(expl)
+
+
+@app.route("/api/evaluate_custom", methods=["POST"])
+def evaluate_custom():
+    """Evaluate a custom community/clinical intake record with arbitrary missing modalities."""
+    payload = request.get_json(force=True)
+    bundle = _get_bundle()
+    scaler = bundle["scaler"]
+    trainer = bundle["trainer"]
+    conformal = bundle["conformal"]
+
+    visits = payload.get("visits", [])
+    if not visits:
+        return jsonify({"error": "At least one visit is required."}), 400
+
+    num_v = len(visits)
+    t_years = np.array([float(v.get("time_years", i * 0.5)) for i, v in enumerate(visits)], dtype=np.float32)
+    t_years = np.maximum(0.0, t_years - float(t_years[0]))
+
+    feats = {m: np.zeros((num_v, MODALITY_DIMS[m]), dtype=np.float32) for m in MODALITY_ORDER}
+    f_masks = {m: np.zeros((num_v, MODALITY_DIMS[m]), dtype=np.float32) for m in MODALITY_ORDER}
+
+    age0 = float(payload.get("age", 70.0))
+    sex_male = 1.0 if str(payload.get("sex", "F")).upper().startswith("M") else 0.0
+    educ = float(payload.get("education_years", 10.0))
+    ses = float(payload.get("ses", 3.0))
+    htn = 1.0 if payload.get("hypertension", False) else 0.0
+    dm = 1.0 if payload.get("diabetes", False) else 0.0
+
+    for i, v in enumerate(visits):
+        feats["vascular_demo"][i] = np.array([age0 + float(t_years[i]), sex_male, educ, ses, htn, dm], dtype=np.float32)
+        f_masks["vascular_demo"][i] = 1.0
+
+        if v.get("mmse") is not None and str(v.get("mmse")) != "":
+            feats["cognitive"][i, 0] = float(v["mmse"])
+            f_masks["cognitive"][i, 0] = 1.0
+
+        if v.get("nwbv") is not None and str(v.get("nwbv")) != "":
+            feats["mri"][i, 0] = float(v["nwbv"])
+            f_masks["mri"][i, 0] = 1.0
+
+        if v.get("ptau") is not None and str(v.get("ptau")) != "":
+            feats["fluid"][i, 0] = float(v["ptau"])
+            f_masks["fluid"][i, 0] = 1.0
+
+        if payload.get("apoe4") is not None and str(payload.get("apoe4")) != "":
+            feats["genetics"][i, 0] = float(payload["apoe4"])
+            f_masks["genetics"][i, 0] = 1.0
+
+    m_masks = {m: (f_masks[m].sum(axis=-1) > 0).astype(np.float32) for m in MODALITY_ORDER}
+    edu_stratum = "low_edu" if educ <= 8.0 else ("mid_edu" if educ <= 14.0 else "high_edu")
+
+    pat = PatientTrajectory(
+        subject_id="CUSTOM_INTAKE",
+        cohort="community_intake",
+        times_years=t_years,
+        features=feats,
+        feature_masks=f_masks,
+        modality_masks=m_masks,
+        label=0,
+        event_time_years=max(0.5, float(t_years[-1])),
+        edu_stratum=edu_stratum,
+        sex_stratum="male" if sex_male > 0.5 else "female",
+        age_stratum="75_plus" if age0 >= 75.0 else "under_75",
+    )
+
+    norm_pat = scaler.transform([pat])[0]
+    expl = trainer.explain_patient(norm_pat, mc_samples=16)
+    pred_sets, zones = conformal.predict_sets([expl["predicted_risk"]], [edu_stratum])
+
+    expl["conformal_set"] = pred_sets[0]
+    expl["triage_zone_code"] = int(zones[0])
+    expl["triage_action"] = ZONE_LABELS[int(zones[0])]
+    expl["edu_stratum"] = edu_stratum
+    return jsonify(expl)
