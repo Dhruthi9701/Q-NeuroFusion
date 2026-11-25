@@ -92,4 +92,40 @@
       if (data.patients.length > 0) evaluateDemo(0);
     }
 
+    function renderResult(d) {
+      const panel = document.getElementById('resultPanel');
+      const setStr = `{ ${d.conformal_set.map(x => x === 1 ? 'Progressive MCI/AD' : 'Stable').join(', ')} }`;
+      let modRows = '';
+      for (const [m, info] of Object.entries(d.modality_breakdown)) {
+        const pct = Math.round(info.salience_weight * 100);
+        const status = info.observed_at_latest ? '<span style="color:#2dd4bf">Observed</span>' : '<span style="color:#fbbf24">Missing (Bank-Imputed)</span>';
+        modRows += `<tr><td><strong>${m}</strong></td><td>${status}</td><td>
+          <div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div></div>
+        </td><td>${pct}%</td></tr>`;
+      }
+
+      let voiRows = d.recommended_next_tests.map(r =>
+        `<tr><td><strong>${r.modality}</strong></td><td>±${(r.expected_risk_swing * 100).toFixed(1)}% expected risk resolution</td></tr>`
+      ).join('') || '<tr><td colspan="2">All modalities observed at latest visit.</td></tr>';
+
+      panel.innerHTML = `
+        <div class="badge zone-${d.triage_zone_code}">${d.triage_action}</div>
+        <div class="sub">Subject: <strong>${d.subject_id}</strong> • Mondrian Fairness Stratum: <strong>${d.edu_stratum}</strong> • Visits: <strong>t = [${d.visit_times_years.join(', ')}] yrs</strong></div>
+        <div class="kpi-row">
+          <div class="kpi"><div class="sub">Calibrated 3-Yr Risk</div><div class="val">${(d.predicted_risk * 100).toFixed(1)}%</div></div>
+          <div class="kpi"><div class="sub">Epistemic Uncertainty (MC-Std)</div><div class="val">±${(d.epistemic_uncertainty_std * 100).toFixed(1)}%</div></div>
+          <div class="kpi"><div class="sub">90% Mondrian Conformal Set</div><div class="val" style="font-size:1.05rem">${setStr}</div></div>
+        </div>
+        <h3 style="font-size:1rem;margin-bottom:4px;">Cross-Modal Fusion Salience & Missingness Handling</h3>
+        <table><thead><tr><th>Modality</th><th>Status</th><th>Fusion Attention Weight</th><th>Share</th></tr></thead><tbody>${modRows}</tbody></table>
+        <h3 style="font-size:1rem;margin-top:18px;margin-bottom:4px;">Assistive Value-of-Information: Which Missing Test Should Be Ordered Next?</h3>
+        <table><thead><tr><th>Candidate Missing Modality</th><th>Counterfactual Risk Resolution Swing</th></tr></thead><tbody>${voiRows}</tbody></table>
+      `;
+    }
+
+    async function evaluateDemo(idx) {
+      const res = await fetch(`/api/evaluate_demo/${idx}`);
+      renderResult(await res.json());
+    }
+
     
