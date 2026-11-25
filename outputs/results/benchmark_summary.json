@@ -178,5 +178,97 @@
       "local_z_grad_var": 1.038128959118049e-05,
       "global_z_grad_var": 4.045673312432655e-05
     }
-  ]
+  ],
+  "indian_transfer_and_conformal": {
+    "western_to_indian_naive": {
+      "auroc": 0.734,
+      "auprc": 0.6628,
+      "sensitivity": 0.7717,
+      "specificity": 0.6017,
+      "brier": 0.2172,
+      "ece": 0.1005,
+      "demographic_parity_gap": 0.3887,
+      "tpr_gap": 0.3836,
+      "fpr_gap": 0.3462,
+      "auroc_gap": 0.0687
+    },
+    "western_to_indian_unsupervised_coral": {
+      "auroc": 0.7185,
+      "auprc": 0.6792,
+      "sensitivity": 0.7283,
+      "specificity": 0.6017,
+      "brier": 0.2181,
+      "ece": 0.0802,
+      "demographic_parity_gap": 0.3683,
+      "tpr_gap": 0.4207,
+      "fpr_gap": 0.2885,
+      "auroc_gap": 0.0947
+    },
+    "hybrid_calibrated_indian_deployment": {
+      "auroc": 0.7401,
+      "auprc": 0.6727,
+      "sensitivity": 0.587,
+      "specificity": 0.7627,
+      "brier": 0.207,
+      "ece": 0.0628,
+      "demographic_parity_gap": 0.1364,
+      "tpr_gap": 0.1132,
+      "fpr_gap": 0.1596,
+      "auroc_gap": 0.1304
+    },
+    "marginal_conformal_audit_alpha_0.10": {
+      "overall_coverage": 0.9048,
+      "worst_group_coverage": 0.8837,
+      "subgroup_coverage_gap": 0.0346,
+      "deferral_rate": 0.6381,
+      "deferral_disparity": 0.184,
+      "selective_accuracy_non_deferred": 0.7368,
+      "selective_risk_non_deferred": 0.2632,
+      "estimated_triage_cost_reduction_pct": 44.78,
+      "subgroups": {
+        "high_edu": {
+          "n": 43,
+          "empirical_coverage": 0.8837,
+          "deferral_rate": 0.5116
+        },
+        "low_edu": {
+          "n": 98,
+          "empirical_coverage": 0.9184,
+          "deferral_rate": 0.6531
+        },
+        "mid_edu": {
+          "n": 69,
+          "empirical_coverage": 0.8986,
+          "deferral_rate": 0.6957
+        }
+      }
+    },
+    "mondrian_conformal_audit_alpha_0.10": {
+      "overall_coverage": 0.9238,
+      "worst_group_coverage": 0.8986,
+      "subgroup_coverage_gap": 0.0402,
+      "deferral_rate": 0.6952,
+      "deferral_disparity": 0.0038,
+      "selective_accuracy_non_deferred": 0.75,
+      "selective_risk_non_deferred": 0.25,
+      "estimated_triage_cost_reduction_pct": 44.05,
+      "subgroups": {
+        "high_edu": {
+          "n": 43,
+          "empirical_coverage": 0.9302,
+          "deferral_rate": 0.6977
+        },
+        "low_edu": {
+          "n": 98,
+          "empirical_coverage": 0.9388,
+          "deferral_rate": 0.6939
+        },
+        "mid_edu": {
+          "n": 69,
+          "empirical_coverage": 0.8986,
+          "deferral_rate": 0.6957
+        }
+      }
+    }
+  }
 }
