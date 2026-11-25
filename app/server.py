@@ -162,3 +162,7 @@ def evaluate_custom():
     expl["triage_action"] = ZONE_LABELS[int(zones[0])]
     expl["edu_stratum"] = edu_stratum
     return jsonify(expl)
+
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5050, debug=False)
