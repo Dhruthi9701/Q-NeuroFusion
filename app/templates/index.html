@@ -44,3 +44,32 @@
     @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
   </style>
 </head>
+<body>
+  <header>
+    <h1>Q-NeuroFusion v2 — Assistive Cognitive Triage & Conformal Decision Support</h1>
+    <div class="sub">Mondrian Education-Stratified Conformal Guarantees (1 - α = 90%) • Missing-Modality Fleximodal Fusion • Value-of-Information Test Routing</div>
+  </header>
+
+  <main class="grid">
+    <section class="card" aria-label="Patient Intake Controls">
+      <h2 style="margin-top:0;font-size:1.1rem;">1. Inspect Held-Out Cohort Patient</h2>
+      <label for="demoSelect">Select Real OASIS-2 or Community Cohort Subject</label>
+      <select id="demoSelect"></select>
+      <button id="evalDemoBtn" type="button">Evaluate Selected Trajectory</button>
+
+      <hr style="border-color:var(--border);margin:20px 0;" />
+      <h2 style="margin-top:0;font-size:1.1rem;">2. Or Simulate Community Screening Intake</h2>
+      <label for="ageInput">Baseline Age (Years)</label>
+      <input id="ageInput" type="number" value="71" />
+      <label for="educInput">Formal Education (Years — drives Mondrian Stratum)</label>
+      <input id="educInput" type="number" value="5" />
+      <label for="mmseV1">Visit 1 (t=0.0 yr) MMSE / HMSE Score</label>
+      <input id="mmseV1" type="number" step="0.5" value="25" />
+      <label for="mmseV2">Visit 2 (t=1.2 yr) MMSE / HMSE Score</label>
+      <input id="mmseV2" type="number" step="0.5" value="22.5" />
+      <label for="ptauInput">Optional Plasma p-tau217 (leave blank if missing!)</label>
+      <input id="ptauInput" type="number" step="0.05" placeholder="Missing in routine community visit" />
+      <button id="evalCustomBtn" type="button" style="background:#2563eb;">Run Missing-Modality Triage</button>
+    </section>
+
+    
