@@ -77,4 +77,19 @@
     </section>
   </main>
 
-  
+  <script>
+    async function loadDemos() {
+      const res = await fetch('/api/demo_patients');
+      const data = await res.json();
+      const sel = document.getElementById('demoSelect');
+      sel.innerHTML = '';
+      data.patients.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.index;
+        opt.textContent = `${p.subject_id} (${p.cohort}, ${p.num_visits} visits, ${p.edu_stratum})`;
+        sel.appendChild(opt);
+      });
+      if (data.patients.length > 0) evaluateDemo(0);
+    }
+
+    
