@@ -141,5 +141,42 @@
       "N_220": 0.7131,
       "N_400": 0.7199
     }
-  }
+  },
+  "quantum_concentration_diagnostics": [
+    {
+      "n_qubits": 4,
+      "kernel_offdiag_mean": 0.05378496594091293,
+      "kernel_offdiag_var": 0.004895424606888417,
+      "local_z_grad_var": 0.009713935117950451,
+      "global_z_grad_var": 0.01735876576817332
+    },
+    {
+      "n_qubits": 6,
+      "kernel_offdiag_mean": 0.018165548409622288,
+      "kernel_offdiag_var": 0.0013956549812884692,
+      "local_z_grad_var": 0.0006702411908891291,
+      "global_z_grad_var": 0.0034313299029487786
+    },
+    {
+      "n_qubits": 8,
+      "kernel_offdiag_mean": 0.002806228546139064,
+      "kernel_offdiag_var": 3.1553743967843935e-05,
+      "local_z_grad_var": 0.00031077628982408207,
+      "global_z_grad_var": 0.0004854593145384789
+    },
+    {
+      "n_qubits": 10,
+      "kernel_offdiag_mean": 0.0008648585152333799,
+      "kernel_offdiag_var": 5.86753246738159e-06,
+      "local_z_grad_var": 5.8903658926069614e-05,
+      "global_z_grad_var": 0.000923545713119206
+    },
+    {
+      "n_qubits": 12,
+      "kernel_offdiag_mean": 0.00025347206687054933,
+      "kernel_offdiag_var": 1.9403378015683725e-07,
+      "local_z_grad_var": 1.038128959118049e-05,
+      "global_z_grad_var": 4.045673312432655e-05
+    }
+  ]
 }
