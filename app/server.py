@@ -28,3 +28,15 @@ def _get_bundle() -> Dict[str, object]:
         with BUNDLE_PATH.open("rb") as f:
             _BUNDLE = pickle.load(f)
     return _BUNDLE
+
+
+ZONE_LABELS = {
+    0: "Auto-Monitor Low Risk (Routine Community / Home Follow-up)",
+    1: "High-Priority Early Intervention (Immediate Memory Clinic Referral)",
+    2: "ABSTAIN & DEFER (Ambiguous MCI -> Order Low-Cost Blood Biomarker / Specialist Review)",
+}
+
+
+@app.route("/")
+def index():
+    return render_template("index.html")
