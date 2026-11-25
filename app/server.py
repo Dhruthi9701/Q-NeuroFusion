@@ -63,3 +63,27 @@ def list_demo_patients():
             }
         )
     return jsonify({"patients": items})
+
+
+@app.route("/api/evaluate_demo/<int:idx>", methods=["GET"])
+def evaluate_demo(idx: int):
+    bundle = _get_bundle()
+    demos: List[PatientTrajectory] = list(bundle["demo_patients"])[:6] + load_oasis2_trajectories(exclude_cdr_leakage=True)[:4]
+    idx = max(0, min(idx, len(demos) - 1))
+    raw_pat = demos[idx]
+
+    scaler = bundle["scaler"]
+    trainer = bundle["trainer"]
+    conformal = bundle["conformal"]
+
+    norm_pat = scaler.transform([raw_pat])[0]
+    expl = trainer.explain_patient(norm_pat, mc_samples=16)
+    pred_sets, zones = conformal.predict_sets([expl["predicted_risk"]], [raw_pat.edu_stratum])
+
+    expl["conformal_set"] = pred_sets[0]
+    expl["triage_zone_code"] = int(zones[0])
+    expl["triage_action"] = ZONE_LABELS[int(zones[0])]
+    expl["edu_stratum"] = raw_pat.edu_stratum
+    expl["cohort"] = raw_pat.cohort
+    expl["ground_truth_label"] = int(raw_pat.label)
+    return jsonify(expl)
