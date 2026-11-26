@@ -22,3 +22,4 @@ $env:PYTHONPATH = "."
 .\.venv\Scripts\python.exe app/server.py
 ```
 
+See [`docs/DUA_APPLICATION_GUIDE.md`](docs/DUA_APPLICATION_GUIDE.md) for drop-in harmonization with **NACC UDS**, **OASIS-3/4**, **ADNI/TADPOLE**, and **LASI-DAD Wave 1–2**.
