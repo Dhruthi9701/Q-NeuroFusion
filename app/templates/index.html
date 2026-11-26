@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Q-NeuroFusion v2 | Assistive Cognitive Triage & Conformal Decision Support</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --teal: #14b8a6;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; line-height: 1.5; }
+    header { max-width: 1120px; margin: 0 auto 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+    h1 { margin: 0 0 6px; font-size: 1.55rem; }
+    .sub { color: var(--muted); font-size: 0.92rem; }
+    .grid { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: 360px 1fr; gap: 20px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; margin-top: 10px; }
+    select, input, button {
+      width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0b1120; color: var(--text); font-size: 0.92rem;
+    }
+    button { background: #0d9488; border: none; font-weight: 600; cursor: pointer; margin-top: 14px; }
+    button:hover { background: #0f766e; }
+    .badge { display: inline-block; padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: 0.88rem; margin-bottom: 12px; }
+    .zone-0 { background: rgba(20, 184, 166, 0.18); color: #2dd4bf; border: 1px solid #14b8a6; }
+    .zone-1 { background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid #ef4444; }
+    .zone-2 { background: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid #f59e0b; }
+    .kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0; }
+    .kpi { background: #0b1120; border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+    .kpi .val { font-size: 1.4rem; font-weight: 700; }
+    .bar-wrap { margin: 8px 0; }
+    .bar-bg { height: 10px; background: #0b1120; border-radius: 6px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--teal); }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Q-NeuroFusion v2 — Assistive Cognitive Triage & Conformal Decision Support</h1>
+    <div class="sub">Mondrian Education-Stratified Conformal Guarantees (1 - α = 90%) • Missing-Modality Fleximodal Fusion • Value-of-Information Test Routing</div>
+  </header>
+
+  <main class="grid">
+    <section class="card" aria-label="Patient Intake Controls">
+      <h2 style="margin-top:0;font-size:1.1rem;">1. Inspect Held-Out Cohort Patient</h2>
+      <label for="demoSelect">Select Real OASIS-2 or Community Cohort Subject</label>
+      <select id="demoSelect"></select>
+      <button id="evalDemoBtn" type="button">Evaluate Selected Trajectory</button>
+
+      <hr style="border-color:var(--border);margin:20px 0;" />
+      <h2 style="margin-top:0;font-size:1.1rem;">2. Or Simulate Community Screening Intake</h2>
+      <label for="ageInput">Baseline Age (Years)</label>
+      <input id="ageInput" type="number" value="71" />
+      <label for="educInput">Formal Education (Years — drives Mondrian Stratum)</label>
+      <input id="educInput" type="number" value="5" />
+      <label for="mmseV1">Visit 1 (t=0.0 yr) MMSE / HMSE Score</label>
+      <input id="mmseV1" type="number" step="0.5" value="25" />
+      <label for="mmseV2">Visit 2 (t=1.2 yr) MMSE / HMSE Score</label>
+      <input id="mmseV2" type="number" step="0.5" value="22.5" />
+      <label for="ptauInput">Optional Plasma p-tau217 (leave blank if missing!)</label>
+      <input id="ptauInput" type="number" step="0.05" placeholder="Missing in routine community visit" />
+      <button id="evalCustomBtn" type="button" style="background:#2563eb;">Run Missing-Modality Triage</button>
+    </section>
+
+    <section class="card" aria-live="polite" id="resultPanel">
+      <div class="sub">Loading triage engine...</div>
+    </section>
+  </main>
+
+  <script>
+    async function loadDemos() {
+      const res = await fetch('/api/demo_patients');
+      const data = await res.json();
+      const sel = document.getElementById('demoSelect');
+      sel.innerHTML = '';
+      data.patients.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.index;
+        opt.textContent = `${p.subject_id} (${p.cohort}, ${p.num_visits} visits, ${p.edu_stratum})`;
+        sel.appendChild(opt);
+      });
+      if (data.patients.length > 0) evaluateDemo(0);
+    }
+
+    function renderResult(d) {
+      const panel = document.getElementById('resultPanel');
+      const setStr = `{ ${d.conformal_set.map(x => x === 1 ? 'Progressive MCI/AD' : 'Stable').join(', ')} }`;
+      let modRows = '';
+      for (const [m, info] of Object.entries(d.modality_breakdown)) {
+        const pct = Math.round(info.salience_weight * 100);
+        const status = info.observed_at_latest ? '<span style="color:#2dd4bf">Observed</span>' : '<span style="color:#fbbf24">Missing (Bank-Imputed)</span>';
+        modRows += `<tr><td><strong>${m}</strong></td><td>${status}</td><td>
+          <div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div></div>
+        </td><td>${pct}%</td></tr>`;
+      }
+
+      let voiRows = d.recommended_next_tests.map(r =>
+        `<tr><td><strong>${r.modality}</strong></td><td>±${(r.expected_risk_swing * 100).toFixed(1)}% expected risk resolution</td></tr>`
+      ).join('') || '<tr><td colspan="2">All modalities observed at latest visit.</td></tr>';
+
+      panel.innerHTML = `
+        <div class="badge zone-${d.triage_zone_code}">${d.triage_action}</div>
+        <div class="sub">Subject: <strong>${d.subject_id}</strong> • Mondrian Fairness Stratum: <strong>${d.edu_stratum}</strong> • Visits: <strong>t = [${d.visit_times_years.join(', ')}] yrs</strong></div>
+        <div class="kpi-row">
+          <div class="kpi"><div class="sub">Calibrated 3-Yr Risk</div><div class="val">${(d.predicted_risk * 100).toFixed(1)}%</div></div>
+          <div class="kpi"><div class="sub">Epistemic Uncertainty (MC-Std)</div><div class="val">±${(d.epistemic_uncertainty_std * 100).toFixed(1)}%</div></div>
+          <div class="kpi"><div class="sub">90% Mondrian Conformal Set</div><div class="val" style="font-size:1.05rem">${setStr}</div></div>
+        </div>
+        <h3 style="font-size:1rem;margin-bottom:4px;">Cross-Modal Fusion Salience & Missingness Handling</h3>
+        <table><thead><tr><th>Modality</th><th>Status</th><th>Fusion Attention Weight</th><th>Share</th></tr></thead><tbody>${modRows}</tbody></table>
+        <h3 style="font-size:1rem;margin-top:18px;margin-bottom:4px;">Assistive Value-of-Information: Which Missing Test Should Be Ordered Next?</h3>
+        <table><thead><tr><th>Candidate Missing Modality</th><th>Counterfactual Risk Resolution Swing</th></tr></thead><tbody>${voiRows}</tbody></table>
+      `;
+    }
+
+    async function evaluateDemo(idx) {
+      const res = await fetch(`/api/evaluate_demo/${idx}`);
+      renderResult(await res.json());
+    }
+
+    document.getElementById('evalDemoBtn').addEventListener('click', () => {
+      evaluateDemo(document.getElementById('demoSelect').value);
+    });
+
+    document.getElementById('evalCustomBtn').addEventListener('click', async () => {
+      const ptauVal = document.getElementById('ptauInput').value;
+      const body = {
+        age: parseFloat(document.getElementById('ageInput').value),
+        education_years: parseFloat(document.getElementById('educInput').value),
+        hypertension: true,
+        visits: [
+          { time_years: 0.0, mmse: parseFloat(document.getElementById('mmseV1').value) },
+          { time_years: 1.2, mmse: parseFloat(document.getElementById('mmseV2').value), ptau: ptauVal === '' ? null : parseFloat(ptauVal) }
+        ]
+      };
+      const res = await fetch('/api/evaluate_custom', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+      renderResult(await res.json());
+    });
+
+    loadDemos();
+  </script>
+</body>
+</html>

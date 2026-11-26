@@ -1,0 +1,48 @@
+project:
+  name: "Q-NeuroFusion-v2"
+  seed: 42
+  n_splits: 5
+
+modalities:
+  mri:
+    dim: 6
+    description: "Normalized regional/global FreeSurfer structural MRI volumetrics"
+  fluid:
+    dim: 4
+    description: "Plasma/CSF biomarkers (p-tau217/181, Abeta42/40, NfL, GFAP)"
+  genetics:
+    dim: 2
+    description: "APOE e4 allele dosage and polygenic risk proxy"
+  cognitive:
+    dim: 4
+    description: "Longitudinal neuropsychology (CDR, MMSE, episodic memory, executive)"
+  vascular_demo:
+    dim: 6
+    description: "Age, sex, education/literacy years, SES, hypertension, diabetes/BMI"
+
+model:
+  shared_dim: 24
+  specific_dim: 24
+  token_dim: 32
+  num_heads: 4
+  tcn_channels: 32
+  tcn_dilations: [1, 2, 4]
+  dropout: 0.15
+  jsd_weight: 0.10
+  coral_weight: 0.05
+  fusion_type: "cross_attn"   # Options: cross_attn | mps | vqc
+  mps_bond_dim: 8
+  vqc_qubits: 8
+  vqc_layers: 2
+
+training:
+  epochs: 45
+  batch_size: 32
+  lr: 0.0015
+  weight_decay: 0.0005
+  curriculum_max_drop: 0.55
+
+conformal:
+  alpha: 0.10
+  calibration_fraction: 0.25
+  strata_col: "edu_stratum"
