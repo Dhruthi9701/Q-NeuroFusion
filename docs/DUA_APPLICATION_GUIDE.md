@@ -12,3 +12,8 @@ Use your institutional email (`dhruthimsathish23cs@rnsit.ac.in`) and list an **R
 
 ---
 
+## 1. NACC Uniform Data Set (UDS) — Fastest (~48–72 Hours)
+* **Portal:** https://naccdata.org/requesting-data/submit-data-request
+* **What to Request:** Standard Uniform Data Set (UDS) Quick Access File + Processed FreeSurfer MRI Volumetrics subset + CSF/Plasma Biomarker subset.
+* **Cost:** Free for academic research.
+
