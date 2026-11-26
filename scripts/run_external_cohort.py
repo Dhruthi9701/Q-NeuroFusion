@@ -18,3 +18,19 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--time-col", type=str, default="Years_bl")
     p.add_argument("--label-col", type=str, default="DX_conv")
     return p.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    trajs = load_harmonized_csv(args.csv, args.cohort, args.subj_col, args.time_col, args.label_col)
+    builders = {
+        "XGBoost": lambda s: XGBoostBaseline(seed=s),
+        "Q-NeuroFusion (Cross-Attn)": lambda s: QNeuroFusionTrainer(fusion_type="cross_attn", seed=s),
+        "Q-NeuroFusion (MPS Tensor)": lambda s: QNeuroFusionTrainer(fusion_type="mps", seed=s),
+    }
+    res = evaluate_cv_models(trajs, builders, n_splits=5, seed=42)
+    print(res)
+
+
+if __name__ == "__main__":
+    main()
