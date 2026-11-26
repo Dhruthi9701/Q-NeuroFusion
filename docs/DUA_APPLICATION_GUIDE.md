@@ -1,0 +1,14 @@
+# Data Use Agreement (DUA) Quick-Submission Guide
+
+Use your institutional email (`dhruthimsathish23cs@rnsit.ac.in`) and list an **RNSIT Faculty Supervisor** or **St. John's Research Institute Collaborator** as the supervising Principal Investigator (PI). Once approved, place downloaded CSVs into `data/raw/` and run `src.data.external_harmonizer.load_harmonized_csv(...)`.
+
+---
+
+## Copy-Paste Project Title & 180-Word Abstract (Ready for All 4 Portals)
+
+* **Project Title:** *Uncertainty-Aware Fleximodal Longitudinal Fusion and Subgroup-Fair Conformal Triage for Early Cognitive Decline Prediction*
+* **Project Summary / Abstract:**
+  > Early identification of individuals with Mild Cognitive Impairment (MCI) at high risk of progressing to dementia is frequently hindered in real-world community settings by irregular clinical follow-up intervals, missing diagnostic modalities (such as absent MRI volumetrics or fluid biomarkers), and performance disparities across educational and demographic strata. In this non-commercial academic research project, we evaluate a missingness-aware longitudinal neural architecture that integrates pre-computed regional structural MRI volumetrics, blood/CSF biomarkers, APOE genotype, cardiometabolic history, and longitudinal cognitive assessments across irregularly sampled visits. We combine disentangled modality representations and continuous-time temporal attention with Mondrian group-conditional conformal prediction to construct calibrated prediction sets that automatically defer ambiguous cases to specialist review while guaranteeing uniform error coverage across educational and demographic subgroups. We also benchmark cross-modal attention against low-rank tensor networks and shallow variational quantum circuits in small-sample regimes, and evaluate cross-cohort domain adaptation between Western longitudinal cohorts and Indian aging populations. All analyses strictly adhere to participant de-identification and data security requirements.
+
+---
+
