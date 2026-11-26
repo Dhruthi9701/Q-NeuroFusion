@@ -25,3 +25,6 @@ Use your institutional email (`dhruthimsathish23cs@rnsit.ac.in`) and list an **R
 * **Portal:** https://adni.loni.usc.edu/data-samples/access-data/
 * **Navigation After Login:** `Download -> Study Data -> Test Data -> Data for Challenges -> Tadpole Challenge Data` (`TADPOLE_D1_D2.csv`).
 
+## 4. LASI-DAD Wave 1 & Wave 2 (Real Longitudinal Indian Cohort!) — (~1–2 Weeks)
+* **Portal (Non-US / India Researchers):** **Alzheimer's Disease Data Initiative (ADDI) AD Workbench** — https://www.alzheimersdata.org/ad-workbench
+* **Dataset to Request Inside AD Workbench:** *Harmonized Diagnostic Assessment of Dementia for the Longitudinal Aging Study in India (LASI-DAD) Wave 1 & Wave 2* (includes 4,638 Wave 2 participants and 1,181 longitudinal Wave 1 $\rightarrow$ 2 paired Indian subjects with Simoa plasma `p-tau181`, `Aβ42/40`, `NfL`, and `GFAP`).
