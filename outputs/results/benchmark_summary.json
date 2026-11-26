@@ -1,0 +1,274 @@
+{
+  "runtime_seconds": 991.0,
+  "oasis2_5fold_cv": {
+    "XGBoost (Summary + Slopes)": {
+      "auroc": 0.9174,
+      "auprc": 0.9369,
+      "sensitivity": 0.8333,
+      "specificity": 0.8333,
+      "brier": 0.1138,
+      "ece": 0.0896,
+      "auroc_ci95": [
+        0.867,
+        0.9576
+      ],
+      "delong_p_vs_cross_attn": 0.0498
+    },
+    "CoxPH (3-Yr Survival)": {
+      "auroc": 0.8675,
+      "auprc": 0.8922,
+      "sensitivity": 0.5513,
+      "specificity": 0.9722,
+      "brier": 0.1685,
+      "ece": 0.1281,
+      "auroc_ci95": [
+        0.8121,
+        0.9199
+      ],
+      "delong_p_vs_cross_attn": 0.8509
+    },
+    "GRU-D (Irregular Decay RNN)": {
+      "auroc": 0.9181,
+      "auprc": 0.926,
+      "sensitivity": 0.8333,
+      "specificity": 0.8333,
+      "brier": 0.1214,
+      "ece": 0.0668,
+      "auroc_ci95": [
+        0.8711,
+        0.955
+      ],
+      "delong_p_vs_cross_attn": 0.0434
+    },
+    "Vanilla Transformer": {
+      "auroc": 0.9183,
+      "auprc": 0.9363,
+      "sensitivity": 0.8077,
+      "specificity": 0.875,
+      "brier": 0.122,
+      "ece": 0.1036,
+      "auroc_ci95": [
+        0.8736,
+        0.9539
+      ],
+      "delong_p_vs_cross_attn": 0.0489
+    },
+    "Q-NeuroFusion (Cross-Attn)": {
+      "auroc": 0.8729,
+      "auprc": 0.8875,
+      "sensitivity": 0.7949,
+      "specificity": 0.7778,
+      "brier": 0.1538,
+      "ece": 0.0859,
+      "auroc_ci95": [
+        0.816,
+        0.9249
+      ],
+      "delong_p_vs_cross_attn": 1.0
+    },
+    "Q-NeuroFusion (MPS Tensor)": {
+      "auroc": 0.9003,
+      "auprc": 0.9217,
+      "sensitivity": 0.7821,
+      "specificity": 0.8194,
+      "brier": 0.1382,
+      "ece": 0.1024,
+      "auroc_ci95": [
+        0.8451,
+        0.9468
+      ],
+      "delong_p_vs_cross_attn": 0.0877
+    },
+    "Q-NeuroFusion (Local-VQC 6q)": {
+      "auroc": 0.8944,
+      "auprc": 0.9113,
+      "sensitivity": 0.7949,
+      "specificity": 0.8333,
+      "brier": 0.1345,
+      "ece": 0.0651,
+      "auroc_ci95": [
+        0.8355,
+        0.9445
+      ],
+      "delong_p_vs_cross_attn": 0.2267
+    }
+  },
+  "missingness_stress_test": {
+    "XGBoost": {
+      "drop_0": 0.723,
+      "drop_30": 0.723,
+      "drop_60": 0.6672,
+      "drop_85": 0.6506
+    },
+    "GRU-D": {
+      "drop_0": 0.709,
+      "drop_30": 0.7197,
+      "drop_60": 0.639,
+      "drop_85": 0.5843
+    },
+    "Vanilla Transformer": {
+      "drop_0": 0.6697,
+      "drop_30": 0.658,
+      "drop_60": 0.604,
+      "drop_85": 0.5435
+    },
+    "Q-NeuroFusion (Cross-Attn)": {
+      "drop_0": 0.687,
+      "drop_30": 0.6831,
+      "drop_60": 0.5794,
+      "drop_85": 0.5531
+    },
+    "Q-NeuroFusion (MPS Tensor)": {
+      "drop_0": 0.697,
+      "drop_30": 0.6583,
+      "drop_60": 0.628,
+      "drop_85": 0.5502
+    }
+  },
+  "sample_efficiency_fusion_ablation": {
+    "Cross-Attn + MoE": {
+      "N_100": 0.6661,
+      "N_220": 0.7054,
+      "N_400": 0.7108
+    },
+    "MPS Tensor (chi=8)": {
+      "N_100": 0.6667,
+      "N_220": 0.7056,
+      "N_400": 0.703
+    },
+    "Local-VQC (6 Qubits)": {
+      "N_100": 0.6655,
+      "N_220": 0.7131,
+      "N_400": 0.7199
+    }
+  },
+  "quantum_concentration_diagnostics": [
+    {
+      "n_qubits": 4,
+      "kernel_offdiag_mean": 0.05378496594091293,
+      "kernel_offdiag_var": 0.004895424606888417,
+      "local_z_grad_var": 0.009713935117950451,
+      "global_z_grad_var": 0.01735876576817332
+    },
+    {
+      "n_qubits": 6,
+      "kernel_offdiag_mean": 0.018165548409622288,
+      "kernel_offdiag_var": 0.0013956549812884692,
+      "local_z_grad_var": 0.0006702411908891291,
+      "global_z_grad_var": 0.0034313299029487786
+    },
+    {
+      "n_qubits": 8,
+      "kernel_offdiag_mean": 0.002806228546139064,
+      "kernel_offdiag_var": 3.1553743967843935e-05,
+      "local_z_grad_var": 0.00031077628982408207,
+      "global_z_grad_var": 0.0004854593145384789
+    },
+    {
+      "n_qubits": 10,
+      "kernel_offdiag_mean": 0.0008648585152333799,
+      "kernel_offdiag_var": 5.86753246738159e-06,
+      "local_z_grad_var": 5.8903658926069614e-05,
+      "global_z_grad_var": 0.000923545713119206
+    },
+    {
+      "n_qubits": 12,
+      "kernel_offdiag_mean": 0.00025347206687054933,
+      "kernel_offdiag_var": 1.9403378015683725e-07,
+      "local_z_grad_var": 1.038128959118049e-05,
+      "global_z_grad_var": 4.045673312432655e-05
+    }
+  ],
+  "indian_transfer_and_conformal": {
+    "western_to_indian_naive": {
+      "auroc": 0.734,
+      "auprc": 0.6628,
+      "sensitivity": 0.7717,
+      "specificity": 0.6017,
+      "brier": 0.2172,
+      "ece": 0.1005,
+      "demographic_parity_gap": 0.3887,
+      "tpr_gap": 0.3836,
+      "fpr_gap": 0.3462,
+      "auroc_gap": 0.0687
+    },
+    "western_to_indian_unsupervised_coral": {
+      "auroc": 0.7185,
+      "auprc": 0.6792,
+      "sensitivity": 0.7283,
+      "specificity": 0.6017,
+      "brier": 0.2181,
+      "ece": 0.0802,
+      "demographic_parity_gap": 0.3683,
+      "tpr_gap": 0.4207,
+      "fpr_gap": 0.2885,
+      "auroc_gap": 0.0947
+    },
+    "hybrid_calibrated_indian_deployment": {
+      "auroc": 0.7401,
+      "auprc": 0.6727,
+      "sensitivity": 0.587,
+      "specificity": 0.7627,
+      "brier": 0.207,
+      "ece": 0.0628,
+      "demographic_parity_gap": 0.1364,
+      "tpr_gap": 0.1132,
+      "fpr_gap": 0.1596,
+      "auroc_gap": 0.1304
+    },
+    "marginal_conformal_audit_alpha_0.10": {
+      "overall_coverage": 0.9048,
+      "worst_group_coverage": 0.8837,
+      "subgroup_coverage_gap": 0.0346,
+      "deferral_rate": 0.6381,
+      "deferral_disparity": 0.184,
+      "selective_accuracy_non_deferred": 0.7368,
+      "selective_risk_non_deferred": 0.2632,
+      "estimated_triage_cost_reduction_pct": 44.78,
+      "subgroups": {
+        "high_edu": {
+          "n": 43,
+          "empirical_coverage": 0.8837,
+          "deferral_rate": 0.5116
+        },
+        "low_edu": {
+          "n": 98,
+          "empirical_coverage": 0.9184,
+          "deferral_rate": 0.6531
+        },
+        "mid_edu": {
+          "n": 69,
+          "empirical_coverage": 0.8986,
+          "deferral_rate": 0.6957
+        }
+      }
+    },
+    "mondrian_conformal_audit_alpha_0.10": {
+      "overall_coverage": 0.9238,
+      "worst_group_coverage": 0.8986,
+      "subgroup_coverage_gap": 0.0402,
+      "deferral_rate": 0.6952,
+      "deferral_disparity": 0.0038,
+      "selective_accuracy_non_deferred": 0.75,
+      "selective_risk_non_deferred": 0.25,
+      "estimated_triage_cost_reduction_pct": 44.05,
+      "subgroups": {
+        "high_edu": {
+          "n": 43,
+          "empirical_coverage": 0.9302,
+          "deferral_rate": 0.6977
+        },
+        "low_edu": {
+          "n": 98,
+          "empirical_coverage": 0.9388,
+          "deferral_rate": 0.6939
+        },
+        "mid_edu": {
+          "n": 69,
+          "empirical_coverage": 0.8986,
+          "deferral_rate": 0.6957
+        }
+      }
+    }
+  }
+}
