@@ -8,3 +8,17 @@ An end-to-end PyTorch + PennyLane research framework for **asynchronous, missing
 3. **Mondrian Conformal Assistive Triage (`src/uncertainty/conformal.py`, `src/uncertainty/triage_policy.py`):** Outputs finite-sample group-conditional prediction sets (`Routine Home Monitoring`, `Priority Referral`, or `ABSTAIN -> Order Low-Cost Blood Biomarker / Specialist Review`) guaranteeing $1 - \alpha$ coverage across education/literacy strata.
 4. **First-Principles Cross-Modal Fusion Benchmark (`src/models/fusion/mps_tensor.py`, `vqc_circuit.py`, `quantum_diag.py`):** Benchmarks **Cross-Attention + MoE**, **Matrix Product State (MPS) Tensor Networks**, and **Local-Observable Shallow VQCs**, accompanied by empirical quantum kernel & barren-plateau concentration diagnostics (*Thanasilp et al., Nature Communications 2024*).
 
+## Quick Start
+
+```powershell
+# 1. Run unit & methodological non-leakage tests
+$env:PYTHONPATH = "."
+.\.venv\Scripts\pytest.exe -v tests/test_pipeline.py
+
+# 2. Run all 4 reproducible benchmarks & generate 300-DPI publication figures
+.\.venv\Scripts\python.exe scripts/run_full_benchmark.py
+
+# 3. Launch the interactive Assistive Triage & Explainability Web UI
+.\.venv\Scripts\python.exe app/server.py
+```
+
