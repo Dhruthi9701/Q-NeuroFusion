@@ -128,4 +128,26 @@
       renderResult(await res.json());
     }
 
-    
+    document.getElementById('evalDemoBtn').addEventListener('click', () => {
+      evaluateDemo(document.getElementById('demoSelect').value);
+    });
+
+    document.getElementById('evalCustomBtn').addEventListener('click', async () => {
+      const ptauVal = document.getElementById('ptauInput').value;
+      const body = {
+        age: parseFloat(document.getElementById('ageInput').value),
+        education_years: parseFloat(document.getElementById('educInput').value),
+        hypertension: true,
+        visits: [
+          { time_years: 0.0, mmse: parseFloat(document.getElementById('mmseV1').value) },
+          { time_years: 1.2, mmse: parseFloat(document.getElementById('mmseV2').value), ptau: ptauVal === '' ? null : parseFloat(ptauVal) }
+        ]
+      };
+      const res = await fetch('/api/evaluate_custom', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+      renderResult(await res.json());
+    });
+
+    loadDemos();
+  </script>
+</body>
+</html>
