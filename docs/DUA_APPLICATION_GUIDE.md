@@ -21,3 +21,7 @@ Use your institutional email (`dhruthimsathish23cs@rnsit.ac.in`) and list an **R
 * **Portal:** https://www.oasis-brains.org/ (via NITRC / XNAT Central)
 * **What to Download After Approval:** Download the **tabular CSV spreadsheets (~50 MB)** containing clinical `CDR`, psychometric batteries, `APOE`, and **pre-computed FreeSurfer regional volumetrics** (you do *not* need to download terabytes of raw NIfTI scans!).
 
+## 3. ADNI / TADPOLE (`TADPOLE_D1_D2.csv`) — (~3–7 Business Days)
+* **Portal:** https://adni.loni.usc.edu/data-samples/access-data/
+* **Navigation After Login:** `Download -> Study Data -> Test Data -> Data for Challenges -> Tadpole Challenge Data` (`TADPOLE_D1_D2.csv`).
+
