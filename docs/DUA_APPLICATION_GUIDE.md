@@ -17,3 +17,7 @@ Use your institutional email (`dhruthimsathish23cs@rnsit.ac.in`) and list an **R
 * **What to Request:** Standard Uniform Data Set (UDS) Quick Access File + Processed FreeSurfer MRI Volumetrics subset + CSF/Plasma Biomarker subset.
 * **Cost:** Free for academic research.
 
+## 2. OASIS-3 & OASIS-4 — Fast (~2–5 Business Days)
+* **Portal:** https://www.oasis-brains.org/ (via NITRC / XNAT Central)
+* **What to Download After Approval:** Download the **tabular CSV spreadsheets (~50 MB)** containing clinical `CDR`, psychometric batteries, `APOE`, and **pre-computed FreeSurfer regional volumetrics** (you do *not* need to download terabytes of raw NIfTI scans!).
+
