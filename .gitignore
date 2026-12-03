@@ -27,5 +27,6 @@ outputs/models/*.pkl
 .DS_Store
 Thumbs.db
 
-# IEEE / Conference research paper drafts (local only)
+# IEEE / Conference research paper drafts & architecture diagrams (local only)
 paper/
+diagrams/
