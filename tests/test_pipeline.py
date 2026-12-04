@@ -47,15 +47,14 @@ def test_patient_splits_have_zero_subject_leakage():
 
 
 def test_real_oasis2_download_and_cdr_leakage_guard():
-    trajs = load_oasis2_trajectories(exclude_cdr_leakage=True)
+    trajs = load_oasis2_trajectories(exclude_cdr_leakage=True, obs_window_years=3.0)
     assert len(trajs) == 150
     for tr in trajs:
         assert tr.num_visits >= 1
+        assert float(tr.times_years[-1]) <= 3.0 + 1e-5
         assert np.all(np.diff(tr.times_years) >= -1e-6)
-        # Verify CDR (cognitive index 1) is strictly masked out to prevent target leakage
         assert np.all(tr.feature_masks["cognitive"][:, 1] == 0.0)
         assert np.all(tr.features["cognitive"][:, 1] == 0.0)
-        # Fluid & genetics should be cleanly marked absent
         assert np.all(tr.modality_masks["fluid"] == 0.0)
         assert np.all(tr.modality_masks["genetics"] == 0.0)
 
@@ -73,7 +72,6 @@ def test_strictly_causal_mtand_tcn_no_future_leakage():
 
     _, seq_clean, _ = mod(x_clean, times, deltas, vmask)
 
-    # Corrupt future visits t = 3, 4 massively and verify past states t = 0, 1, 2 are invariant!
     x_corrupt = x_clean.clone()
     x_corrupt[:, 3:, :] = 999.0
     _, seq_corrupt, _ = mod(x_corrupt, times, deltas, vmask)
@@ -81,7 +79,7 @@ def test_strictly_causal_mtand_tcn_no_future_leakage():
     assert torch.allclose(seq_clean[:, :3, :], seq_corrupt[:, :3, :], atol=1e-5)
 
 
-@pytest.mark.parametrize("fusion_type", ["cross_attn", "mps", "vqc"])
+@pytest.mark.parametrize("fusion_type", ["cross_attn", "mps", "vqc", "mean_pool"])
 def test_all_fusion_backbones_forward_backward_and_explain(fusion_type: str):
     cohort = generate_fleximodal_cohort(n_subjects=24, cohort_type="indian_sim", seed=11)
     scaler = TrajectoryStandardizer().fit(cohort[:16])
@@ -128,6 +126,31 @@ def test_all_fusion_backbones_forward_backward_and_explain(fusion_type: str):
     assert "predicted_risk" in expl and "recommended_next_tests" in expl
 
 
+def test_component_ablation_switches():
+    cohort = generate_fleximodal_cohort(n_subjects=20, cohort_type="western_sim", seed=21)
+    scaler = TrajectoryStandardizer().fit(cohort[:14])
+    tr = scaler.transform(cohort[:14])
+    va = scaler.transform(cohort[14:])
+
+    for kwargs in [
+        {"use_missing_bank": False},
+        {"use_continuous_time": False},
+        {"use_causal_tcn": False},
+        {"fusion_type": "mean_pool"},
+    ]:
+        trainer = QNeuroFusionTrainer(
+            shared_dim=12,
+            specific_dim=12,
+            token_dim=16,
+            epochs=2,
+            batch_size=8,
+            seed=21,
+            **kwargs,
+        ).fit(tr, val_trajectories=va)
+        p = trainer.predict_proba(va)
+        assert p.shape == (len(va),) and np.all(np.isfinite(p))
+
+
 def test_mondrian_conformal_coverage_and_delong():
     rng = np.random.default_rng(99)
     n = 600
@@ -149,5 +172,4 @@ def test_mondrian_conformal_coverage_and_delong():
 def test_quantum_concentration_diagnostics_runs():
     res = run_quantum_concentration_diagnostics(qubit_grid=(4, 8), n_pairs=10, n_grad_trials=8, n_layers=2, seed=3)
     assert len(res) == 2
-    # Off-diagonal kernel variance and global gradient variance should drop at larger qubit count
     assert res[1]["kernel_offdiag_var"] < res[0]["kernel_offdiag_var"]

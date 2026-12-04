@@ -1,11 +1,10 @@
-"""Unified Q-NeuroFusion v2 Architecture & Curriculum Trainer.
+"""Unified Q-NeuroFusion v2 Architecture & Curriculum Trainer with Full Ablation Controls.
 
-Integrates:
-1. Disentangled Modality Tokenizers + Missing Modality Bank (`encoders.py`)
-2. Pluggable Cross-Modal Fusion (`cross_attn` | `mps` | `vqc`)
-3. Continuous-Time Delta-t Attention + Dilated Causal TCN (`mtand_tcn.py`)
-4. Optional Unsupervised CORAL Domain Adaptation (`domain_adapt.py`)
-5. Post-hoc Temperature Calibration + Modality Value-of-Information (VoI) Sensitivity
+Exposes explicit structural flags for rigorous component-wise ablation studies:
+- `use_missing_bank`: Toggle Missing Modality Bank + JSD subspace alignment vs zero-imputation
+- `use_continuous_time`: Toggle continuous Fourier + delta_t encoding vs discrete index positions
+- `use_causal_tcn`: Toggle parallel dilated causal TCN [1, 2, 4] branch vs attention-only
+- `fusion_type`: Choose `cross_attn` | `mps` | `vqc` | `mean_pool` (w/o multiplicative/attn fusion)
 """
 
 from __future__ import annotations
@@ -21,6 +20,7 @@ from src.data.collate import TrajectoryDataset, collate_trajectories
 from src.data.schema import MODALITY_ORDER, PatientTrajectory
 from src.models.encoders import DisentangledFleximodalTokenizer
 from src.models.fusion import (
+    AdditiveMeanPoolFusion,
     FleximodalCrossAttentionMoE,
     LocalObservableVQCFusion,
     MPSTensorFusion,
@@ -41,9 +41,12 @@ class QNeuroFusionNet(nn.Module):
         dilations: Sequence[int] = (1, 2, 4),
         fusion_type: str = "cross_attn",
         mps_bond_dim: int = 8,
-        vqc_qubits: int = 8,
+        vqc_qubits: int = 6,
         vqc_layers: int = 2,
         dropout: float = 0.15,
+        use_missing_bank: bool = True,
+        use_continuous_time: bool = True,
+        use_causal_tcn: bool = True,
     ) -> None:
         super().__init__()
         self.fusion_type = fusion_type
@@ -52,6 +55,7 @@ class QNeuroFusionNet(nn.Module):
             specific_dim=specific_dim,
             token_dim=token_dim,
             dropout=dropout,
+            use_missing_bank=use_missing_bank,
         )
 
         num_m = len(MODALITY_ORDER)
@@ -76,6 +80,11 @@ class QNeuroFusionNet(nn.Module):
                 n_qubits=vqc_qubits,
                 n_layers=vqc_layers,
             )
+        elif fusion_type == "mean_pool":
+            self.fusion = AdditiveMeanPoolFusion(
+                token_dim=token_dim,
+                num_modalities=num_m,
+            )
         else:
             raise ValueError(f"Unsupported fusion_type: {fusion_type}")
 
@@ -84,6 +93,8 @@ class QNeuroFusionNet(nn.Module):
             num_heads=num_heads,
             dilations=dilations,
             dropout=dropout,
+            use_continuous_time=use_continuous_time,
+            use_causal_tcn=use_causal_tcn,
         )
         self.classifier = nn.Sequential(
             nn.LayerNorm(token_dim),
@@ -117,7 +128,7 @@ class QNeuroFusionNet(nn.Module):
 
 
 class QNeuroFusionTrainer:
-    """Curriculum missing-modality trainer with temperature scaling & VoI explainability."""
+    """Curriculum missing-modality trainer with ablation controls & VoI explainability."""
 
     def __init__(
         self,
@@ -126,14 +137,17 @@ class QNeuroFusionTrainer:
         specific_dim: int = 24,
         token_dim: int = 32,
         mps_bond_dim: int = 8,
-        vqc_qubits: int = 8,
+        vqc_qubits: int = 6,
         vqc_layers: int = 2,
-        epochs: int = 42,
+        epochs: int = 40,
         batch_size: int = 32,
         lr: float = 1.5e-3,
         jsd_weight: float = 0.10,
         coral_weight: float = 0.08,
         curriculum_max_drop: float = 0.50,
+        use_missing_bank: bool = True,
+        use_continuous_time: bool = True,
+        use_causal_tcn: bool = True,
         seed: int = 42,
     ) -> None:
         self.fusion_type = fusion_type
@@ -146,9 +160,12 @@ class QNeuroFusionTrainer:
         self.epochs = epochs
         self.batch_size = batch_size
         self.lr = lr
-        self.jsd_weight = jsd_weight
+        self.jsd_weight = jsd_weight if use_missing_bank else 0.0
         self.coral_weight = coral_weight
         self.curriculum_max_drop = curriculum_max_drop
+        self.use_missing_bank = use_missing_bank
+        self.use_continuous_time = use_continuous_time
+        self.use_causal_tcn = use_causal_tcn
         self.seed = seed
 
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -164,7 +181,14 @@ class QNeuroFusionTrainer:
             mps_bond_dim=self.mps_bond_dim,
             vqc_qubits=self.vqc_qubits,
             vqc_layers=self.vqc_layers,
+            use_missing_bank=self.use_missing_bank,
+            use_continuous_time=self.use_continuous_time,
+            use_causal_tcn=self.use_causal_tcn,
         ).to(self.device)
+
+    def count_parameters(self) -> int:
+        net = self.model if self.model is not None else self._build_model()
+        return sum(p.numel() for p in net.parameters() if p.requires_grad)
 
     def fit(
         self,
@@ -193,7 +217,6 @@ class QNeuroFusionTrainer:
         best_state = None
 
         for ep in range(self.epochs):
-            # Curriculum modality dropout: ramps smoothly from 0 -> curriculum_max_drop
             drop_p = self.curriculum_max_drop * min(1.0, ep / max(1.0, 0.7 * self.epochs))
             train_ds = TrajectoryDataset(train_trajectories, training_mod_drop_prob=drop_p)
             loader = DataLoader(train_ds, batch_size=self.batch_size, shuffle=True, collate_fn=collate_trajectories)
@@ -250,7 +273,6 @@ class QNeuroFusionTrainer:
         return torch.cat(logits_all, dim=0)
 
     def calibrate_temperature(self, cal_trajectories: Sequence[PatientTrajectory]) -> float:
-        """Fit post-hoc Platt / Temperature scaling scalar T > 0 on calibration split."""
         logits = self._raw_logits(cal_trajectories)
         labels = torch.tensor([t.label for t in cal_trajectories], dtype=torch.float32)
         log_temp = nn.Parameter(torch.zeros(1))
@@ -274,6 +296,46 @@ class QNeuroFusionTrainer:
         return np.clip(probs, 1e-6, 1.0 - 1e-6).astype(np.float64)
 
     @torch.no_grad()
+    def rank_missing_modalities_voi(
+        self,
+        standardized_trajectory: PatientTrajectory,
+        modality_costs_inr: Optional[Dict[str, float]] = None,
+    ) -> list[Dict[str, object]]:
+        """Rank absent modalities by counterfactual risk swing and utility-per-cost."""
+        assert self.model is not None
+        self.model.eval()
+        costs = modality_costs_inr or {"fluid": 3500.0, "genetics": 4000.0, "mri": 12000.0, "cognitive": 800.0}
+        probe_grid = (-1.25, -0.5, 0.0, 0.5, 1.25)
+
+        recs = []
+        for m in MODALITY_ORDER:
+            if m == "vascular_demo":
+                continue
+            is_obs = bool(standardized_trajectory.modality_masks[m][-1] > 0.5)
+            if not is_obs:
+                cf_probs = []
+                for z_probe in probe_grid:
+                    tr_cf = copy.deepcopy(standardized_trajectory)
+                    tr_cf.features[m][-1, :] = z_probe
+                    tr_cf.feature_masks[m][-1, :] = 1.0
+                    tr_cf.modality_masks[m][-1] = 1.0
+                    cf_b = collate_trajectories([tr_cf])
+                    cf_logit = self.model(cf_b, self.device)["logits"]
+                    cf_probs.append(float(torch.sigmoid(cf_logit / self.temperature).cpu().item()))
+                voi_swing = float(max(cf_probs) - min(cf_probs))
+                cost_k = max(0.5, costs.get(m, 5000.0) / 1000.0)
+                recs.append(
+                    {
+                        "modality": m,
+                        "expected_risk_swing": round(voi_swing, 4),
+                        "cost_inr": float(costs.get(m, 5000.0)),
+                        "utility_per_1k_inr": round(voi_swing / cost_k, 5),
+                    }
+                )
+        recs.sort(key=lambda d: (d["utility_per_1k_inr"], d["expected_risk_swing"]), reverse=True)
+        return recs
+
+    @torch.no_grad()
     def explain_patient(self, trajectory: PatientTrajectory, mc_samples: int = 12) -> Dict[str, object]:
         """Generate rich clinical/assistive explainability payload for a single patient."""
         assert self.model is not None
@@ -282,11 +344,10 @@ class QNeuroFusionTrainer:
         det_out = self.model(batch, self.device)
         base_prob = float(torch.sigmoid(det_out["logits"] / self.temperature).cpu().item())
 
-        mod_w = det_out["mod_weights"][0].cpu().numpy()  # (T, M)
-        vis_w = det_out["visit_weights"][0].cpu().numpy()  # (T,)
+        mod_w = det_out["mod_weights"][0].cpu().numpy()
+        vis_w = det_out["visit_weights"][0].cpu().numpy()
         avg_mod_salience = (mod_w * vis_w[:, None]).sum(axis=0)
 
-        # Epistemic uncertainty via Monte-Carlo Dropout passes
         self.model.train()
         mc_probs = []
         for _ in range(mc_samples):
@@ -295,30 +356,14 @@ class QNeuroFusionTrainer:
         self.model.eval()
         epistemic_std = float(np.std(mc_probs))
 
-        # Value-of-Information (VoI): simulate acquiring missing modalities vs dropping observed ones
         modality_status = {}
-        missing_recommendations = []
         for idx, m in enumerate(MODALITY_ORDER):
-            is_obs = bool(trajectory.modality_masks[m][-1] > 0.5)
             modality_status[m] = {
-                "observed_at_latest": is_obs,
+                "observed_at_latest": bool(trajectory.modality_masks[m][-1] > 0.5),
                 "salience_weight": round(float(avg_mod_salience[idx]), 4),
             }
-            if not is_obs:
-                # Counterfactual sensitivity probe across standardized population quantiles {-1, 0, +1}
-                cf_probs = []
-                for z_probe in (-1.0, 0.0, 1.0):
-                    tr_cf = copy.deepcopy(trajectory)
-                    tr_cf.features[m][-1, :] = z_probe
-                    tr_cf.feature_masks[m][-1, :] = 1.0
-                    tr_cf.modality_masks[m][-1] = 1.0
-                    cf_b = collate_trajectories([tr_cf])
-                    cf_logit = self.model(cf_b, self.device)["logits"]
-                    cf_probs.append(float(torch.sigmoid(cf_logit / self.temperature).cpu().item()))
-                voi_swing = float(max(cf_probs) - min(cf_probs))
-                missing_recommendations.append({"modality": m, "expected_risk_swing": round(voi_swing, 4)})
 
-        missing_recommendations.sort(key=lambda d: d["expected_risk_swing"], reverse=True)
+        missing_recommendations = self.rank_missing_modalities_voi(trajectory)
 
         return {
             "subject_id": trajectory.subject_id,
