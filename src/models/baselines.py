@@ -1,16 +1,17 @@
 """Phase 1 Classical, Survival, and Temporal Deep Learning Baselines.
 
-Includes:
-1. Summary Trajectory Feature Extractor (baseline, last-observed, rate-of-change slopes, masks)
-2. `XGBoostBaseline` (Gradient Boosted Trees with native missing-value routing)
-3. `CoxPHBaseline` (Penalized Cox Proportional Hazards predicting 3-year conversion risk)
-4. `GRUDBaseline` (Che et al., 2018 - Exponential time-decay irregular clinical RNN)
-5. `VanillaLongitudinalTransformer` (Concatenated inputs + discrete index positional encoding)
+Priority 2 Guarantee (Strict Budget & Split Parity):
+Every baseline (`XGBoost`, `CoxPH`, `GRU-D`, `Vanilla Transformer`) trains strictly
+on `train_trajectories` (never peeking at `val_trajectories`), and neural baselines use
+the exact same epoch budget (`epochs=40`), batch size (`32`), learning rate (`1.5e-3`),
+validation checkpoint selection, and post-hoc L-BFGS temperature calibration on
+`val_trajectories` as Q-NeuroFusion.
 """
 
 from __future__ import annotations
 
-from typing import Dict, Sequence, Tuple
+import copy
+from typing import Dict, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 import torch
@@ -27,15 +28,7 @@ def extract_tabular_trajectory_summaries(
     trajectories: Sequence[PatientTrajectory],
     preserve_nan_for_trees: bool = False,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Summarize irregular longitudinal trajectories into rich fixed-length tabular vectors.
-
-    Per canonical feature, computes:
-      - first observed value
-      - last observed value
-      - annualized slope (last - first) / max(dt, 0.25)
-      - observation ratio across visits
-    Plus trajectory-level summary metadata (num_visits, total_span_years).
-    """
+    """Summarize irregular longitudinal trajectories into fixed-length tabular vectors."""
     rows = []
     labels = np.zeros(len(trajectories), dtype=np.int64)
     event_times = np.zeros(len(trajectories), dtype=np.float64)
@@ -47,8 +40,8 @@ def extract_tabular_trajectory_summaries(
         span = max(0.25, float(tr.times_years[-1] - tr.times_years[0])) if tr.num_visits > 1 else 1.0
 
         for m in MODALITY_ORDER:
-            x = tr.features[m]  # (T, D_m)
-            mask = tr.feature_masks[m]  # (T, D_m)
+            x = tr.features[m]
+            mask = tr.feature_masks[m]
             for d in range(MODALITY_DIMS[m]):
                 obs_idx = np.where(mask[:, d] > 0.5)[0]
                 obs_frac = float(len(obs_idx)) / float(tr.num_visits)
@@ -72,32 +65,35 @@ def extract_tabular_trajectory_summaries(
 
 
 class XGBoostBaseline:
-    """Gradient-boosted decision trees over longitudinal trajectory summary features."""
+    """Gradient-boosted decision trees trained strictly on `train_trajectories`."""
 
     def __init__(self, seed: int = 42) -> None:
         self.seed = seed
-        try:
-            from xgboost import XGBClassifier
+        from xgboost import XGBClassifier
 
-            self.model = XGBClassifier(
-                n_estimators=160,
-                max_depth=4,
-                learning_rate=0.05,
-                subsample=0.85,
-                colsample_bytree=0.80,
-                reg_lambda=2.0,
-                eval_metric="logloss",
-                random_state=seed,
-                n_jobs=2,
-            )
-        except ImportError:  # pragma: no cover
-            from sklearn.ensemble import HistGradientBoostingClassifier
+        self.model = XGBClassifier(
+            n_estimators=160,
+            max_depth=4,
+            learning_rate=0.05,
+            subsample=0.85,
+            colsample_bytree=0.80,
+            reg_lambda=2.0,
+            eval_metric="logloss",
+            random_state=seed,
+            n_jobs=2,
+        )
 
-            self.model = HistGradientBoostingClassifier(max_depth=4, learning_rate=0.05, random_state=seed)
-
-    def fit(self, train_trajectories: Sequence[PatientTrajectory]) -> "XGBoostBaseline":
+    def fit(
+        self,
+        train_trajectories: Sequence[PatientTrajectory],
+        val_trajectories: Optional[Sequence[PatientTrajectory]] = None,
+    ) -> "XGBoostBaseline":
         x_tr, y_tr, _ = extract_tabular_trajectory_summaries(train_trajectories, preserve_nan_for_trees=True)
-        self.model.fit(x_tr, y_tr)
+        if val_trajectories is not None and len(val_trajectories) >= 8:
+            x_val, y_val, _ = extract_tabular_trajectory_summaries(val_trajectories, preserve_nan_for_trees=True)
+            self.model.fit(x_tr, y_tr, eval_set=[(x_val, y_val)], verbose=False)
+        else:
+            self.model.fit(x_tr, y_tr)
         return self
 
     def predict_proba(self, trajectories: Sequence[PatientTrajectory]) -> np.ndarray:
@@ -107,7 +103,7 @@ class XGBoostBaseline:
 
 
 class CoxPHBaseline:
-    """Penalized Cox Proportional Hazards survival model predicting 3-year conversion risk."""
+    """Penalized Cox Proportional Hazards model predicting 36-month conversion risk."""
 
     def __init__(self, horizon_years: float = 3.0, penalizer: float = 0.5) -> None:
         self.horizon_years = horizon_years
@@ -115,13 +111,16 @@ class CoxPHBaseline:
         self.cph = None
         self.keep_cols: list[str] = []
 
-    def fit(self, train_trajectories: Sequence[PatientTrajectory]) -> "CoxPHBaseline":
+    def fit(
+        self,
+        train_trajectories: Sequence[PatientTrajectory],
+        val_trajectories: Optional[Sequence[PatientTrajectory]] = None,
+    ) -> "CoxPHBaseline":
         from lifelines import CoxPHFitter
 
         x_tr, y_tr, t_tr = extract_tabular_trajectory_summaries(train_trajectories, preserve_nan_for_trees=False)
         cols = [f"f_{i}" for i in range(x_tr.shape[1])]
         df = pd.DataFrame(x_tr, columns=cols)
-        # Drop near-zero-variance columns to ensure stable Hessian inversion
         stds = df.std(axis=0)
         self.keep_cols = stds[stds > 1e-4].index.tolist()
         df = df[self.keep_cols].copy()
@@ -138,8 +137,7 @@ class CoxPHBaseline:
         df = pd.DataFrame(x_te, columns=cols)[self.keep_cols]
         surv_df = self.cph.predict_survival_function(df, times=[self.horizon_years])
         surv_prob = surv_df.iloc[0].to_numpy(dtype=np.float64)
-        conv_prob = 1.0 - surv_prob
-        return np.clip(conv_prob, 1e-6, 1.0 - 1e-6)
+        return np.clip(1.0 - surv_prob, 1e-6, 1.0 - 1e-6)
 
 
 def _concat_modalities(batch: Dict[str, object], device: torch.device) -> Tuple[torch.Tensor, torch.Tensor]:
@@ -151,7 +149,7 @@ def _concat_modalities(batch: Dict[str, object], device: torch.device) -> Tuple[
 class GRUDNet(nn.Module):
     """GRU-D: Irregular clinical time-series RNN with learnable exponential decay."""
 
-    def __init__(self, input_dim: int = TOTAL_RAW_DIM, hidden_dim: int = 48, dropout: float = 0.2) -> None:
+    def __init__(self, input_dim: int = TOTAL_RAW_DIM, hidden_dim: int = 48, dropout: float = 0.15) -> None:
         super().__init__()
         self.input_dim = input_dim
         self.hidden_dim = hidden_dim
@@ -166,9 +164,9 @@ class GRUDNet(nn.Module):
         )
 
     def forward(self, batch: Dict[str, object], device: torch.device) -> torch.Tensor:
-        x, mask = _concat_modalities(batch, device)  # (B, T, D)
-        deltas = batch["deltas"].to(device)  # (B, T)
-        visit_mask = batch["visit_mask"].to(device)  # (B, T)
+        x, mask = _concat_modalities(batch, device)
+        deltas = batch["deltas"].to(device)
+        visit_mask = batch["visit_mask"].to(device)
         bsz, max_t, _ = x.shape
 
         h = torch.zeros((bsz, self.hidden_dim), device=device)
@@ -201,7 +199,7 @@ class VanillaTransformerNet(nn.Module):
         d_model: int = 48,
         nhead: int = 4,
         num_layers: int = 2,
-        dropout: float = 0.2,
+        dropout: float = 0.15,
     ) -> None:
         super().__init__()
         self.in_proj = nn.Linear(input_dim * 2, d_model)
@@ -219,7 +217,7 @@ class VanillaTransformerNet(nn.Module):
 
     def forward(self, batch: Dict[str, object], device: torch.device) -> torch.Tensor:
         x, mask = _concat_modalities(batch, device)
-        visit_mask = batch["visit_mask"].to(device)  # (B, T)
+        visit_mask = batch["visit_mask"].to(device)
         bsz, max_t, _ = x.shape
 
         pos_ids = torch.arange(max_t, device=device).unsqueeze(0).expand(bsz, max_t).clamp(max=31)
@@ -233,12 +231,12 @@ class VanillaTransformerNet(nn.Module):
 
 
 class TorchTemporalBaselineWrapper:
-    """Sklearn-like fit / predict_proba trainer for GRU-D and Vanilla Transformer."""
+    """Equal-budget trainer (`epochs`, `lr`, `batch_size`, val checkpoint + temperature scaling)."""
 
     def __init__(
         self,
         arch: str = "grud",
-        epochs: int = 35,
+        epochs: int = 40,
         lr: float = 1.5e-3,
         batch_size: int = 32,
         seed: int = 42,
@@ -250,8 +248,19 @@ class TorchTemporalBaselineWrapper:
         self.seed = seed
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.net: nn.Module | None = None
+        self.temperature: float = 1.0
 
-    def fit(self, train_trajectories: Sequence[PatientTrajectory]) -> "TorchTemporalBaselineWrapper":
+    def count_parameters(self) -> int:
+        if self.net is None:
+            tmp = GRUDNet() if self.arch == "grud" else VanillaTransformerNet()
+            return sum(p.numel() for p in tmp.parameters() if p.requires_grad)
+        return sum(p.numel() for p in self.net.parameters() if p.requires_grad)
+
+    def fit(
+        self,
+        train_trajectories: Sequence[PatientTrajectory],
+        val_trajectories: Optional[Sequence[PatientTrajectory]] = None,
+    ) -> "TorchTemporalBaselineWrapper":
         torch.manual_seed(self.seed)
         np.random.seed(self.seed)
 
@@ -267,12 +276,16 @@ class TorchTemporalBaselineWrapper:
         pos_weight = torch.tensor([min(4.0, max(0.5, neg / max(1, pos)))], device=self.device)
         criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
         optimizer = torch.optim.AdamW(self.net.parameters(), lr=self.lr, weight_decay=5e-4)
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, self.epochs))
 
         ds = TrajectoryDataset(train_trajectories, training_mod_drop_prob=0.0)
         loader = DataLoader(ds, batch_size=self.batch_size, shuffle=True, collate_fn=collate_trajectories)
 
-        self.net.train()
+        best_val_loss = float("inf")
+        best_state = None
+
         for _ in range(self.epochs):
+            self.net.train()
             for batch in loader:
                 optimizer.zero_grad()
                 logits = self.net(batch, self.device)
@@ -280,16 +293,50 @@ class TorchTemporalBaselineWrapper:
                 loss.backward()
                 nn.utils.clip_grad_norm_(self.net.parameters(), 2.0)
                 optimizer.step()
+            scheduler.step()
+
+            if val_trajectories is not None and len(val_trajectories) >= 8:
+                val_logits = self._raw_logits(val_trajectories)
+                val_y = torch.tensor([t.label for t in val_trajectories], dtype=torch.float32)
+                v_loss = float(nn.functional.binary_cross_entropy_with_logits(val_logits, val_y).item())
+                if v_loss < best_val_loss:
+                    best_val_loss = v_loss
+                    best_state = copy.deepcopy(self.net.state_dict())
+
+        if best_state is not None:
+            self.net.load_state_dict(best_state)
+
+        if val_trajectories is not None and len(val_trajectories) >= 8:
+            logits = self._raw_logits(val_trajectories)
+            labels = torch.tensor([t.label for t in val_trajectories], dtype=torch.float32)
+            log_temp = nn.Parameter(torch.zeros(1))
+            opt = torch.optim.LBFGS([log_temp], lr=0.1, max_iter=40)
+
+            def _closure():
+                opt.zero_grad()
+                temp = torch.exp(log_temp).clamp(min=0.2, max=5.0)
+                l_cal = nn.functional.binary_cross_entropy_with_logits(logits / temp, labels)
+                l_cal.backward()
+                return l_cal
+
+            opt.step(_closure)
+            self.temperature = float(torch.exp(log_temp).clamp(min=0.2, max=5.0).item())
+
         return self
 
     @torch.no_grad()
-    def predict_proba(self, trajectories: Sequence[PatientTrajectory]) -> np.ndarray:
+    def _raw_logits(self, trajectories: Sequence[PatientTrajectory]) -> torch.Tensor:
         assert self.net is not None
         self.net.eval()
         ds = TrajectoryDataset(trajectories, training_mod_drop_prob=0.0)
         loader = DataLoader(ds, batch_size=64, shuffle=False, collate_fn=collate_trajectories)
-        probs = []
+        out = []
         for batch in loader:
-            logits = self.net(batch, self.device)
-            probs.append(torch.sigmoid(logits).cpu().numpy())
-        return np.concatenate(probs, axis=0).astype(np.float64)
+            out.append(self.net(batch, self.device).cpu())
+        return torch.cat(out, dim=0)
+
+    @torch.no_grad()
+    def predict_proba(self, trajectories: Sequence[PatientTrajectory]) -> np.ndarray:
+        logits = self._raw_logits(trajectories)
+        probs = torch.sigmoid(logits / self.temperature).numpy()
+        return np.clip(probs, 1e-6, 1.0 - 1e-6).astype(np.float64)

@@ -1,274 +1,980 @@
 {
-  "runtime_seconds": 991.0,
-  "oasis2_5fold_cv": {
-    "XGBoost (Summary + Slopes)": {
-      "auroc": 0.9174,
-      "auprc": 0.9369,
-      "sensitivity": 0.8333,
-      "specificity": 0.8333,
-      "brier": 0.1138,
-      "ece": 0.0896,
-      "auroc_ci95": [
-        0.867,
-        0.9576
-      ],
-      "delong_p_vs_cross_attn": 0.0498
+  "reproducibility_manifest": {
+    "framework_version": "Q-NeuroFusion v2.1 (Rigorous Equal-Budget & Ablation Edition)",
+    "python_version": "3.13.3 (tags/v3.13.3:6280bb5, Apr  8 2025, 14:47:33) [MSC v.1943 64 bit (AMD64)]",
+    "platform": "Windows-11-10.0.26100-SP0",
+    "torch_version": "2.15.0+cpu",
+    "device": "cpu",
+    "total_runtime_seconds": 1958.69,
+    "shared_training_budget": {
+      "epochs": 26,
+      "batch_size": 32,
+      "learning_rate": 0.0018,
+      "optimizer": "AdamW (weight_decay=5e-4) + CosineAnnealingLR",
+      "calibration_fraction_of_dev_fold": 0.22,
+      "temperature_scaling": "L-BFGS post-hoc on calibration split (identical across neural baselines & Q-NeuroFusion)"
     },
-    "CoxPH (3-Yr Survival)": {
-      "auroc": 0.8675,
-      "auprc": 0.8922,
-      "sensitivity": 0.5513,
-      "specificity": 0.9722,
-      "brier": 0.1685,
-      "ece": 0.1281,
-      "auroc_ci95": [
-        0.8121,
-        0.9199
-      ],
-      "delong_p_vs_cross_attn": 0.8509
+    "split_sha256_digests": {
+      "real_oasis2_5fold": "286eb7cdc8c395a2",
+      "simulated_36m_pmci_5fold": "88c80ed4b811fdbc"
     },
-    "GRU-D (Irregular Decay RNN)": {
-      "auroc": 0.9181,
-      "auprc": 0.926,
-      "sensitivity": 0.8333,
-      "specificity": 0.8333,
-      "brier": 0.1214,
-      "ece": 0.0668,
-      "auroc_ci95": [
-        0.8711,
-        0.955
-      ],
-      "delong_p_vs_cross_attn": 0.0434
+    "target_definitions": {
+      "part_1_real_oasis2": "N=150 subjects (373 scans), pre-onset visits bounded <=36 months from baseline, CDR strictly masked (0.0) in inputs; endpoint: adjudicated clinical dementia (CDR >= 0.5).",
+      "part_2_simulated_mci": "Prospective MCI screening cohort observed in t in [0.0, 1.8] years (2-5 irregular visits); fixed prognostic endpoint: incident dementia conversion at tau = 3.0 years (36 months, sMCI vs pMCI)."
     },
-    "Vanilla Transformer": {
-      "auroc": 0.9183,
-      "auprc": 0.9363,
-      "sensitivity": 0.8077,
-      "specificity": 0.875,
-      "brier": 0.122,
-      "ece": 0.1036,
-      "auroc_ci95": [
-        0.8736,
-        0.9539
-      ],
-      "delong_p_vs_cross_attn": 0.0489
-    },
-    "Q-NeuroFusion (Cross-Attn)": {
-      "auroc": 0.8729,
-      "auprc": 0.8875,
-      "sensitivity": 0.7949,
-      "specificity": 0.7778,
-      "brier": 0.1538,
-      "ece": 0.0859,
-      "auroc_ci95": [
-        0.816,
-        0.9249
-      ],
-      "delong_p_vs_cross_attn": 1.0
-    },
-    "Q-NeuroFusion (MPS Tensor)": {
-      "auroc": 0.9003,
-      "auprc": 0.9217,
-      "sensitivity": 0.7821,
-      "specificity": 0.8194,
-      "brier": 0.1382,
-      "ece": 0.1024,
-      "auroc_ci95": [
-        0.8451,
-        0.9468
-      ],
-      "delong_p_vs_cross_attn": 0.0877
-    },
-    "Q-NeuroFusion (Local-VQC 6q)": {
-      "auroc": 0.8944,
-      "auprc": 0.9113,
-      "sensitivity": 0.7949,
-      "specificity": 0.8333,
-      "brier": 0.1345,
-      "ece": 0.0651,
-      "auroc_ci95": [
-        0.8355,
-        0.9445
-      ],
-      "delong_p_vs_cross_attn": 0.2267
-    }
+    "exact_commands": [
+      "pytest -v",
+      "python scripts/run_full_benchmark.py",
+      "python scripts/generate_publication_figures.py"
+    ]
   },
-  "missingness_stress_test": {
-    "XGBoost": {
-      "drop_0": 0.723,
-      "drop_30": 0.723,
-      "drop_60": 0.6672,
-      "drop_85": 0.6506
+  "part_1_real_clinical_oasis2": {
+    "equal_budget_5fold_cv_and_ablations": {
+      "CoxPH (36m Survival)": {
+        "auroc": 0.8312,
+        "auroc_fold_mean": 0.8361,
+        "auroc_fold_sd": 0.1022,
+        "auroc_ci95": [
+          0.7676,
+          0.8962
+        ],
+        "auprc": 0.8716,
+        "sensitivity": 0.4872,
+        "specificity": 0.9722,
+        "brier": 0.1934,
+        "ece": 0.1457,
+        "trainable_params": null,
+        "delong_p_vs_full": 0.9537
+      },
+      "XGBoost (Slopes)": {
+        "auroc": 0.8624,
+        "auroc_fold_mean": 0.8699,
+        "auroc_fold_sd": 0.0301,
+        "auroc_ci95": [
+          0.8019,
+          0.9154
+        ],
+        "auprc": 0.8881,
+        "sensitivity": 0.7949,
+        "specificity": 0.75,
+        "brier": 0.1605,
+        "ece": 0.1093,
+        "trainable_params": null,
+        "delong_p_vs_full": 0.2689
+      },
+      "GRU-D (Decay RNN)": {
+        "auroc": 0.7979,
+        "auroc_fold_mean": 0.8146,
+        "auroc_fold_sd": 0.0935,
+        "auroc_ci95": [
+          0.7258,
+          0.8647
+        ],
+        "auprc": 0.829,
+        "sensitivity": 0.6795,
+        "specificity": 0.7361,
+        "brier": 0.1856,
+        "ece": 0.1194,
+        "trainable_params": 14877,
+        "delong_p_vs_full": 0.2289
+      },
+      "Vanilla Transformer": {
+        "auroc": 0.8526,
+        "auroc_fold_mean": 0.8671,
+        "auroc_fold_sd": 0.0651,
+        "auroc_ci95": [
+          0.7865,
+          0.9174
+        ],
+        "auprc": 0.8832,
+        "sensitivity": 0.7949,
+        "specificity": 0.8056,
+        "brier": 0.1489,
+        "ece": 0.0868,
+        "trainable_params": 41761,
+        "delong_p_vs_full": 0.5053
+      },
+      "Q-NeuroFusion v2 (Cross-Attn MoE)": {
+        "auroc": 0.8202,
+        "auroc_fold_mean": 0.8512,
+        "auroc_fold_sd": 0.0555,
+        "auroc_ci95": [
+          0.7501,
+          0.8877
+        ],
+        "auprc": 0.8745,
+        "sensitivity": 0.6923,
+        "specificity": 0.7639,
+        "brier": 0.1797,
+        "ece": 0.1251,
+        "trainable_params": 61116,
+        "delong_p_vs_full": 0.5706
+      },
+      "Q-NeuroFusion (MPS Tensor chi=8)": {
+        "auroc": 0.833,
+        "auroc_fold_mean": 0.8574,
+        "auroc_fold_sd": 0.0281,
+        "auroc_ci95": [
+          0.7635,
+          0.8919
+        ],
+        "auprc": 0.8749,
+        "sensitivity": 0.6667,
+        "specificity": 0.8333,
+        "brier": 0.1728,
+        "ece": 0.1146,
+        "trainable_params": 45763,
+        "delong_p_vs_full": 1.0
+      },
+      "Q-NeuroFusion (Local-VQC 6q)": {
+        "auroc": 0.8406,
+        "auroc_fold_mean": 0.8672,
+        "auroc_fold_sd": 0.0109,
+        "auroc_ci95": [
+          0.7737,
+          0.8987
+        ],
+        "auprc": 0.8739,
+        "sensitivity": 0.6923,
+        "specificity": 0.8194,
+        "brier": 0.1651,
+        "ece": 0.0799,
+        "trainable_params": 48957,
+        "delong_p_vs_full": 0.7237
+      },
+      "Ablation: w/o MPS/VQC/Attn (Mean-Pool)": {
+        "auroc": 0.8369,
+        "auroc_fold_mean": 0.844,
+        "auroc_fold_sd": 0.0397,
+        "auroc_ci95": [
+          0.7639,
+          0.8973
+        ],
+        "auprc": 0.8818,
+        "sensitivity": 0.6923,
+        "specificity": 0.8472,
+        "brier": 0.1598,
+        "ece": 0.0689,
+        "trainable_params": 40339,
+        "delong_p_vs_full": 0.8567
+      },
+      "Ablation: w/o Continuous-Time": {
+        "auroc": 0.8707,
+        "auroc_fold_mean": 0.8726,
+        "auroc_fold_sd": 0.0258,
+        "auroc_ci95": [
+          0.8063,
+          0.9222
+        ],
+        "auprc": 0.9038,
+        "sensitivity": 0.6923,
+        "specificity": 0.8611,
+        "brier": 0.1455,
+        "ece": 0.0735,
+        "trainable_params": 46659,
+        "delong_p_vs_full": 0.1099
+      },
+      "Ablation: w/o Causal TCN": {
+        "auroc": 0.8241,
+        "auroc_fold_mean": 0.828,
+        "auroc_fold_sd": 0.0378,
+        "auroc_ci95": [
+          0.7541,
+          0.89
+        ],
+        "auprc": 0.8738,
+        "sensitivity": 0.6923,
+        "specificity": 0.8333,
+        "brier": 0.1734,
+        "ece": 0.1271,
+        "trainable_params": 37251,
+        "delong_p_vs_full": 0.6798
+      }
     },
-    "GRU-D": {
-      "drop_0": 0.709,
-      "drop_30": 0.7197,
-      "drop_60": 0.639,
-      "drop_85": 0.5843
-    },
-    "Vanilla Transformer": {
-      "drop_0": 0.6697,
-      "drop_30": 0.658,
-      "drop_60": 0.604,
-      "drop_85": 0.5435
-    },
-    "Q-NeuroFusion (Cross-Attn)": {
-      "drop_0": 0.687,
-      "drop_30": 0.6831,
-      "drop_60": 0.5794,
-      "drop_85": 0.5531
-    },
-    "Q-NeuroFusion (MPS Tensor)": {
-      "drop_0": 0.697,
-      "drop_30": 0.6583,
-      "drop_60": 0.628,
-      "drop_85": 0.5502
-    }
-  },
-  "sample_efficiency_fusion_ablation": {
-    "Cross-Attn + MoE": {
-      "N_100": 0.6661,
-      "N_220": 0.7054,
-      "N_400": 0.7108
-    },
-    "MPS Tensor (chi=8)": {
-      "N_100": 0.6667,
-      "N_220": 0.7056,
-      "N_400": 0.703
-    },
-    "Local-VQC (6 Qubits)": {
-      "N_100": 0.6655,
-      "N_220": 0.7131,
-      "N_400": 0.7199
-    }
-  },
-  "quantum_concentration_diagnostics": [
-    {
-      "n_qubits": 4,
-      "kernel_offdiag_mean": 0.05378496594091293,
-      "kernel_offdiag_var": 0.004895424606888417,
-      "local_z_grad_var": 0.009713935117950451,
-      "global_z_grad_var": 0.01735876576817332
-    },
-    {
-      "n_qubits": 6,
-      "kernel_offdiag_mean": 0.018165548409622288,
-      "kernel_offdiag_var": 0.0013956549812884692,
-      "local_z_grad_var": 0.0006702411908891291,
-      "global_z_grad_var": 0.0034313299029487786
-    },
-    {
-      "n_qubits": 8,
-      "kernel_offdiag_mean": 0.002806228546139064,
-      "kernel_offdiag_var": 3.1553743967843935e-05,
-      "local_z_grad_var": 0.00031077628982408207,
-      "global_z_grad_var": 0.0004854593145384789
-    },
-    {
-      "n_qubits": 10,
-      "kernel_offdiag_mean": 0.0008648585152333799,
-      "kernel_offdiag_var": 5.86753246738159e-06,
-      "local_z_grad_var": 5.8903658926069614e-05,
-      "global_z_grad_var": 0.000923545713119206
-    },
-    {
-      "n_qubits": 12,
-      "kernel_offdiag_mean": 0.00025347206687054933,
-      "kernel_offdiag_var": 1.9403378015683725e-07,
-      "local_z_grad_var": 1.038128959118049e-05,
-      "global_z_grad_var": 4.045673312432655e-05
-    }
-  ],
-  "indian_transfer_and_conformal": {
-    "western_to_indian_naive": {
-      "auroc": 0.734,
-      "auprc": 0.6628,
-      "sensitivity": 0.7717,
-      "specificity": 0.6017,
-      "brier": 0.2172,
-      "ece": 0.1005,
-      "demographic_parity_gap": 0.3887,
-      "tpr_gap": 0.3836,
-      "fpr_gap": 0.3462,
-      "auroc_gap": 0.0687
-    },
-    "western_to_indian_unsupervised_coral": {
-      "auroc": 0.7185,
-      "auprc": 0.6792,
-      "sensitivity": 0.7283,
-      "specificity": 0.6017,
-      "brier": 0.2181,
-      "ece": 0.0802,
-      "demographic_parity_gap": 0.3683,
-      "tpr_gap": 0.4207,
-      "fpr_gap": 0.2885,
-      "auroc_gap": 0.0947
-    },
-    "hybrid_calibrated_indian_deployment": {
-      "auroc": 0.7401,
-      "auprc": 0.6727,
-      "sensitivity": 0.587,
-      "specificity": 0.7627,
-      "brier": 0.207,
-      "ece": 0.0628,
-      "demographic_parity_gap": 0.1364,
-      "tpr_gap": 0.1132,
-      "fpr_gap": 0.1596,
-      "auroc_gap": 0.1304
-    },
-    "marginal_conformal_audit_alpha_0.10": {
-      "overall_coverage": 0.9048,
-      "worst_group_coverage": 0.8837,
-      "subgroup_coverage_gap": 0.0346,
-      "deferral_rate": 0.6381,
-      "deferral_disparity": 0.184,
-      "selective_accuracy_non_deferred": 0.7368,
-      "selective_risk_non_deferred": 0.2632,
-      "estimated_triage_cost_reduction_pct": 44.78,
-      "subgroups": {
-        "high_edu": {
-          "n": 43,
-          "empirical_coverage": 0.8837,
-          "deferral_rate": 0.5116
+    "missing_modality_grid_0_30_50_70_90": {
+      "XGBoost": {
+        "miss_0": {
+          "mean": 0.8699,
+          "sd": 0.0301
         },
-        "low_edu": {
-          "n": 98,
-          "empirical_coverage": 0.9184,
-          "deferral_rate": 0.6531
+        "miss_30": {
+          "mean": 0.8343,
+          "sd": 0.0421
         },
-        "mid_edu": {
-          "n": 69,
-          "empirical_coverage": 0.8986,
-          "deferral_rate": 0.6957
+        "miss_50": {
+          "mean": 0.7647,
+          "sd": 0.0565
+        },
+        "miss_70": {
+          "mean": 0.7808,
+          "sd": 0.0376
+        },
+        "miss_90": {
+          "mean": 0.6881,
+          "sd": 0.0369
+        }
+      },
+      "GRU-D": {
+        "miss_0": {
+          "mean": 0.8146,
+          "sd": 0.0935
+        },
+        "miss_30": {
+          "mean": 0.787,
+          "sd": 0.0815
+        },
+        "miss_50": {
+          "mean": 0.754,
+          "sd": 0.0911
+        },
+        "miss_70": {
+          "mean": 0.7539,
+          "sd": 0.0815
+        },
+        "miss_90": {
+          "mean": 0.6986,
+          "sd": 0.1078
+        }
+      },
+      "Vanilla Transformer": {
+        "miss_0": {
+          "mean": 0.8671,
+          "sd": 0.0651
+        },
+        "miss_30": {
+          "mean": 0.8173,
+          "sd": 0.0609
+        },
+        "miss_50": {
+          "mean": 0.7637,
+          "sd": 0.1049
+        },
+        "miss_70": {
+          "mean": 0.7368,
+          "sd": 0.1378
+        },
+        "miss_90": {
+          "mean": 0.6253,
+          "sd": 0.1687
+        }
+      },
+      "w/o Missing Modality Bank": {
+        "miss_0": {
+          "mean": 0.861,
+          "sd": 0.053
+        },
+        "miss_30": {
+          "mean": 0.8058,
+          "sd": 0.0743
+        },
+        "miss_50": {
+          "mean": 0.7656,
+          "sd": 0.0705
+        },
+        "miss_70": {
+          "mean": 0.7567,
+          "sd": 0.0443
+        },
+        "miss_90": {
+          "mean": 0.6612,
+          "sd": 0.0565
+        }
+      },
+      "Q-NeuroFusion (MPS Tensor)": {
+        "miss_0": {
+          "mean": 0.8583,
+          "sd": 0.0256
+        },
+        "miss_30": {
+          "mean": 0.8129,
+          "sd": 0.0533
+        },
+        "miss_50": {
+          "mean": 0.7772,
+          "sd": 0.0832
+        },
+        "miss_70": {
+          "mean": 0.7834,
+          "sd": 0.045
+        },
+        "miss_90": {
+          "mean": 0.7173,
+          "sd": 0.0878
+        }
+      },
+      "Q-NeuroFusion v2 (Full)": {
+        "miss_0": {
+          "mean": 0.8565,
+          "sd": 0.0547
+        },
+        "miss_30": {
+          "mean": 0.8014,
+          "sd": 0.0738
+        },
+        "miss_50": {
+          "mean": 0.7611,
+          "sd": 0.0784
+        },
+        "miss_70": {
+          "mean": 0.7478,
+          "sd": 0.051
+        },
+        "miss_90": {
+          "mean": 0.6621,
+          "sd": 0.0588
         }
       }
     },
-    "mondrian_conformal_audit_alpha_0.10": {
-      "overall_coverage": 0.9238,
-      "worst_group_coverage": 0.8986,
-      "subgroup_coverage_gap": 0.0402,
-      "deferral_rate": 0.6952,
-      "deferral_disparity": 0.0038,
-      "selective_accuracy_non_deferred": 0.75,
-      "selective_risk_non_deferred": 0.25,
-      "estimated_triage_cost_reduction_pct": 44.05,
-      "subgroups": {
-        "high_edu": {
-          "n": 43,
-          "empirical_coverage": 0.9302,
-          "deferral_rate": 0.6977
+    "repeated_conformal_fairness_10_splits": {
+      "w/o Conformal (Point Threshold 0.5)": {
+        "overall_coverage": {
+          "mean": 0.7556,
+          "sd": 0.0363
         },
-        "low_edu": {
-          "n": 98,
-          "empirical_coverage": 0.9388,
-          "deferral_rate": 0.6939
+        "worst_edu_coverage": {
+          "mean": 0.6411,
+          "sd": 0.0518
         },
-        "mid_edu": {
-          "n": 69,
-          "empirical_coverage": 0.8986,
-          "deferral_rate": 0.6957
+        "low_edu_coverage": {
+          "mean": 0.7875,
+          "sd": 0.107
+        },
+        "edu_coverage_gap": {
+          "mean": 0.2028,
+          "sd": 0.0628
+        },
+        "deferral_rate": {
+          "mean": 0.0,
+          "sd": 0.0
+        },
+        "edu_deferral_disparity": {
+          "mean": 0.0,
+          "sd": 0.0
+        },
+        "selective_risk_non_deferred": {
+          "mean": 0.2444,
+          "sd": 0.0363
+        }
+      },
+      "w/o Edu Conditioning (Marginal CP)": {
+        "overall_coverage": {
+          "mean": 0.9267,
+          "sd": 0.0611
+        },
+        "worst_edu_coverage": {
+          "mean": 0.8715,
+          "sd": 0.0903
+        },
+        "low_edu_coverage": {
+          "mean": 0.9375,
+          "sd": 0.078
+        },
+        "edu_coverage_gap": {
+          "mean": 0.0935,
+          "sd": 0.066
+        },
+        "deferral_rate": {
+          "mean": 0.5045,
+          "sd": 0.2592
+        },
+        "edu_deferral_disparity": {
+          "mean": 0.2346,
+          "sd": 0.1399
+        },
+        "selective_risk_non_deferred": {
+          "mean": 0.1296,
+          "sd": 0.0806
+        }
+      },
+      "w/o Edu Conditioning (Sex-Mondrian CP)": {
+        "overall_coverage": {
+          "mean": 0.9711,
+          "sd": 0.0348
+        },
+        "worst_edu_coverage": {
+          "mean": 0.9479,
+          "sd": 0.0572
+        },
+        "low_edu_coverage": {
+          "mean": 0.9688,
+          "sd": 0.0442
+        },
+        "edu_coverage_gap": {
+          "mean": 0.0371,
+          "sd": 0.0416
+        },
+        "deferral_rate": {
+          "mean": 0.8378,
+          "sd": 0.1871
+        },
+        "edu_deferral_disparity": {
+          "mean": 0.1354,
+          "sd": 0.1476
+        },
+        "selective_risk_non_deferred": {
+          "mean": 0.0925,
+          "sd": 0.1093
+        }
+      },
+      "Full Model (Edu-Mondrian CP)": {
+        "overall_coverage": {
+          "mean": 1.0,
+          "sd": 0.0
+        },
+        "worst_edu_coverage": {
+          "mean": 1.0,
+          "sd": 0.0
+        },
+        "low_edu_coverage": {
+          "mean": 1.0,
+          "sd": 0.0
+        },
+        "edu_coverage_gap": {
+          "mean": 0.0,
+          "sd": 0.0
+        },
+        "deferral_rate": {
+          "mean": 1.0,
+          "sd": 0.0
+        },
+        "edu_deferral_disparity": {
+          "mean": 0.0,
+          "sd": 0.0
+        },
+        "selective_risk_non_deferred": {
+          "mean": 0.0,
+          "sd": 0.0
         }
       }
     }
+  },
+  "part_2_controlled_5modality_simulation": {
+    "equal_budget_5fold_cv_and_6_ablations": {
+      "CoxPH (36m Survival)": {
+        "auroc": 0.9612,
+        "auroc_fold_mean": 0.9594,
+        "auroc_fold_sd": 0.0212,
+        "auroc_ci95": [
+          0.9428,
+          0.9751
+        ],
+        "auprc": 0.9649,
+        "sensitivity": 0.951,
+        "specificity": 0.8439,
+        "brier": 0.0946,
+        "ece": 0.1153,
+        "trainable_params": null,
+        "delong_p_vs_full": 0.3019
+      },
+      "XGBoost (Slopes)": {
+        "auroc": 0.9853,
+        "auroc_fold_mean": 0.9847,
+        "auroc_fold_sd": 0.0058,
+        "auroc_ci95": [
+          0.9775,
+          0.9918
+        ],
+        "auprc": 0.9885,
+        "sensitivity": 0.9347,
+        "specificity": 0.9268,
+        "brier": 0.049,
+        "ece": 0.0211,
+        "trainable_params": null,
+        "delong_p_vs_full": 0.0085
+      },
+      "GRU-D (Decay RNN)": {
+        "auroc": 0.9772,
+        "auroc_fold_mean": 0.9784,
+        "auroc_fold_sd": 0.0083,
+        "auroc_ci95": [
+          0.9655,
+          0.9862
+        ],
+        "auprc": 0.9814,
+        "sensitivity": 0.9102,
+        "specificity": 0.9122,
+        "brier": 0.0625,
+        "ece": 0.0271,
+        "trainable_params": 14877,
+        "delong_p_vs_full": 0.0929
+      },
+      "Vanilla Transformer": {
+        "auroc": 0.9723,
+        "auroc_fold_mean": 0.9764,
+        "auroc_fold_sd": 0.0094,
+        "auroc_ci95": [
+          0.9567,
+          0.9848
+        ],
+        "auprc": 0.9697,
+        "sensitivity": 0.9184,
+        "specificity": 0.9122,
+        "brier": 0.0645,
+        "ece": 0.0283,
+        "trainable_params": 41761,
+        "delong_p_vs_full": 0.4988
+      },
+      "Q-NeuroFusion v2 (Full: Cross-Attn MoE)": {
+        "auroc": 0.9692,
+        "auroc_fold_mean": 0.9767,
+        "auroc_fold_sd": 0.0126,
+        "auroc_ci95": [
+          0.9524,
+          0.983
+        ],
+        "auprc": 0.9661,
+        "sensitivity": 0.9388,
+        "specificity": 0.8976,
+        "brier": 0.0648,
+        "ece": 0.0402,
+        "trainable_params": 61116,
+        "delong_p_vs_full": 1.0
+      },
+      "Q-NeuroFusion (MPS Tensor chi=8)": {
+        "auroc": 0.9681,
+        "auroc_fold_mean": 0.9772,
+        "auroc_fold_sd": 0.0113,
+        "auroc_ci95": [
+          0.9509,
+          0.9819
+        ],
+        "auprc": 0.9699,
+        "sensitivity": 0.9265,
+        "specificity": 0.8976,
+        "brier": 0.0657,
+        "ece": 0.0307,
+        "trainable_params": 45763,
+        "delong_p_vs_full": 0.741
+      },
+      "Q-NeuroFusion (Local-VQC 6q)": {
+        "auroc": 0.9724,
+        "auroc_fold_mean": 0.9802,
+        "auroc_fold_sd": 0.0113,
+        "auroc_ci95": [
+          0.9574,
+          0.9846
+        ],
+        "auprc": 0.9739,
+        "sensitivity": 0.9306,
+        "specificity": 0.8927,
+        "brier": 0.0641,
+        "ece": 0.0547,
+        "trainable_params": 48957,
+        "delong_p_vs_full": 0.4546
+      },
+      "Ablation 1: w/o Missing Modality Bank": {
+        "auroc": 0.9721,
+        "auroc_fold_mean": 0.9772,
+        "auroc_fold_sd": 0.0105,
+        "auroc_ci95": [
+          0.957,
+          0.9846
+        ],
+        "auprc": 0.9701,
+        "sensitivity": 0.9224,
+        "specificity": 0.9073,
+        "brier": 0.0665,
+        "ece": 0.0289,
+        "trainable_params": 61116,
+        "delong_p_vs_full": 0.2825
+      },
+      "Ablation 2: w/o Continuous-Time Encoding": {
+        "auroc": 0.9667,
+        "auroc_fold_mean": 0.98,
+        "auroc_fold_sd": 0.012,
+        "auroc_ci95": [
+          0.9497,
+          0.9811
+        ],
+        "auprc": 0.9674,
+        "sensitivity": 0.9388,
+        "specificity": 0.8976,
+        "brier": 0.0614,
+        "ece": 0.023,
+        "trainable_params": 62012,
+        "delong_p_vs_full": 0.6829
+      },
+      "Ablation 3: w/o Causal TCN": {
+        "auroc": 0.9629,
+        "auroc_fold_mean": 0.9719,
+        "auroc_fold_sd": 0.0156,
+        "auroc_ci95": [
+          0.9444,
+          0.9786
+        ],
+        "auprc": 0.9609,
+        "sensitivity": 0.9388,
+        "specificity": 0.8732,
+        "brier": 0.0705,
+        "ece": 0.0401,
+        "trainable_params": 52604,
+        "delong_p_vs_full": 0.1042
+      },
+      "Ablation 4: w/o Cross-Modal/MPS/VQC (Mean-Pool)": {
+        "auroc": 0.9699,
+        "auroc_fold_mean": 0.98,
+        "auroc_fold_sd": 0.0131,
+        "auroc_ci95": [
+          0.9545,
+          0.9842
+        ],
+        "auprc": 0.9732,
+        "sensitivity": 0.9265,
+        "specificity": 0.922,
+        "brier": 0.0566,
+        "ece": 0.0231,
+        "trainable_params": 40339,
+        "delong_p_vs_full": 0.8801
+      }
+    },
+    "missing_modality_grid_0_30_50_70_90": {
+      "XGBoost": {
+        "miss_0": {
+          "mean": 0.9822,
+          "sd": 0.0119
+        },
+        "miss_30": {
+          "mean": 0.9764,
+          "sd": 0.0137
+        },
+        "miss_50": {
+          "mean": 0.9689,
+          "sd": 0.0133
+        },
+        "miss_70": {
+          "mean": 0.9286,
+          "sd": 0.0329
+        },
+        "miss_90": {
+          "mean": 0.8274,
+          "sd": 0.0255
+        }
+      },
+      "GRU-D": {
+        "miss_0": {
+          "mean": 0.9787,
+          "sd": 0.0136
+        },
+        "miss_30": {
+          "mean": 0.9699,
+          "sd": 0.0115
+        },
+        "miss_50": {
+          "mean": 0.9672,
+          "sd": 0.0112
+        },
+        "miss_70": {
+          "mean": 0.9294,
+          "sd": 0.0197
+        },
+        "miss_90": {
+          "mean": 0.8554,
+          "sd": 0.0085
+        }
+      },
+      "Vanilla Transformer": {
+        "miss_0": {
+          "mean": 0.9733,
+          "sd": 0.0171
+        },
+        "miss_30": {
+          "mean": 0.9601,
+          "sd": 0.0178
+        },
+        "miss_50": {
+          "mean": 0.9434,
+          "sd": 0.041
+        },
+        "miss_70": {
+          "mean": 0.8879,
+          "sd": 0.0221
+        },
+        "miss_90": {
+          "mean": 0.7495,
+          "sd": 0.018
+        }
+      },
+      "w/o Missing Modality Bank": {
+        "miss_0": {
+          "mean": 0.9808,
+          "sd": 0.012
+        },
+        "miss_30": {
+          "mean": 0.975,
+          "sd": 0.0166
+        },
+        "miss_50": {
+          "mean": 0.9587,
+          "sd": 0.0125
+        },
+        "miss_70": {
+          "mean": 0.9321,
+          "sd": 0.0206
+        },
+        "miss_90": {
+          "mean": 0.8143,
+          "sd": 0.0231
+        }
+      },
+      "Q-NeuroFusion (MPS Tensor)": {
+        "miss_0": {
+          "mean": 0.9771,
+          "sd": 0.0162
+        },
+        "miss_30": {
+          "mean": 0.9713,
+          "sd": 0.0115
+        },
+        "miss_50": {
+          "mean": 0.9573,
+          "sd": 0.0135
+        },
+        "miss_70": {
+          "mean": 0.8993,
+          "sd": 0.0409
+        },
+        "miss_90": {
+          "mean": 0.757,
+          "sd": 0.0899
+        }
+      },
+      "Q-NeuroFusion v2 (Full)": {
+        "miss_0": {
+          "mean": 0.9837,
+          "sd": 0.0116
+        },
+        "miss_30": {
+          "mean": 0.9788,
+          "sd": 0.0146
+        },
+        "miss_50": {
+          "mean": 0.9667,
+          "sd": 0.0074
+        },
+        "miss_70": {
+          "mean": 0.935,
+          "sd": 0.0158
+        },
+        "miss_90": {
+          "mean": 0.811,
+          "sd": 0.0453
+        }
+      }
+    },
+    "repeated_conformal_literacy_fairness_10_splits": {
+      "w/o Conformal (Point Threshold 0.5)": {
+        "overall_coverage": {
+          "mean": 0.8933,
+          "sd": 0.0229
+        },
+        "worst_edu_coverage": {
+          "mean": 0.87,
+          "sd": 0.0243
+        },
+        "low_edu_coverage": {
+          "mean": 0.8716,
+          "sd": 0.0249
+        },
+        "edu_coverage_gap": {
+          "mean": 0.0741,
+          "sd": 0.0443
+        },
+        "deferral_rate": {
+          "mean": 0.0,
+          "sd": 0.0
+        },
+        "edu_deferral_disparity": {
+          "mean": 0.0,
+          "sd": 0.0
+        },
+        "selective_risk_non_deferred": {
+          "mean": 0.1067,
+          "sd": 0.0229
+        }
+      },
+      "w/o Edu Conditioning (Marginal CP)": {
+        "overall_coverage": {
+          "mean": 0.908,
+          "sd": 0.0296
+        },
+        "worst_edu_coverage": {
+          "mean": 0.8895,
+          "sd": 0.0252
+        },
+        "low_edu_coverage": {
+          "mean": 0.8946,
+          "sd": 0.031
+        },
+        "edu_coverage_gap": {
+          "mean": 0.0604,
+          "sd": 0.0383
+        },
+        "deferral_rate": {
+          "mean": 0.034,
+          "sd": 0.033
+        },
+        "edu_deferral_disparity": {
+          "mean": 0.0325,
+          "sd": 0.0266
+        },
+        "selective_risk_non_deferred": {
+          "mean": 0.0947,
+          "sd": 0.0294
+        }
+      },
+      "w/o Edu Conditioning (Sex-Mondrian CP)": {
+        "overall_coverage": {
+          "mean": 0.9167,
+          "sd": 0.0308
+        },
+        "worst_edu_coverage": {
+          "mean": 0.8959,
+          "sd": 0.0251
+        },
+        "low_edu_coverage": {
+          "mean": 0.9054,
+          "sd": 0.0371
+        },
+        "edu_coverage_gap": {
+          "mean": 0.0616,
+          "sd": 0.0337
+        },
+        "deferral_rate": {
+          "mean": 0.0613,
+          "sd": 0.0494
+        },
+        "edu_deferral_disparity": {
+          "mean": 0.0538,
+          "sd": 0.0458
+        },
+        "selective_risk_non_deferred": {
+          "mean": 0.0879,
+          "sd": 0.0302
+        }
+      },
+      "Full Model (Edu-Mondrian CP)": {
+        "overall_coverage": {
+          "mean": 0.9286,
+          "sd": 0.0269
+        },
+        "worst_edu_coverage": {
+          "mean": 0.8977,
+          "sd": 0.0271
+        },
+        "low_edu_coverage": {
+          "mean": 0.9081,
+          "sd": 0.0376
+        },
+        "edu_coverage_gap": {
+          "mean": 0.0946,
+          "sd": 0.0322
+        },
+        "deferral_rate": {
+          "mean": 0.1173,
+          "sd": 0.0686
+        },
+        "edu_deferral_disparity": {
+          "mean": 0.2364,
+          "sd": 0.166
+        },
+        "selective_risk_non_deferred": {
+          "mean": 0.0797,
+          "sd": 0.0258
+        }
+      }
+    },
+    "sequential_voi_biomarker_acquisition": {
+      "1. Tier-1 Screen Only (No Test Ordered)": {
+        "auroc": 0.9467,
+        "brier": 0.1517,
+        "overall_coverage": 0.9429,
+        "singleton_resolution_rate": 0.4786,
+        "selective_accuracy": 0.8806,
+        "mean_cost_inr_per_patient": 0.0,
+        "cost_saving_vs_universal_mri_pct": 100.0
+      },
+      "2. Random Test on Deferred Patients": {
+        "auroc": 0.9429,
+        "brier": 0.119,
+        "overall_coverage": 0.9286,
+        "singleton_resolution_rate": 0.5357,
+        "selective_accuracy": 0.8667,
+        "mean_cost_inr_per_patient": 3771.4,
+        "cost_saving_vs_universal_mri_pct": 68.57
+      },
+      "3. Reflex Genetics (APOE/PRS) on Deferred": {
+        "auroc": 0.9484,
+        "brier": 0.1426,
+        "overall_coverage": 0.9429,
+        "singleton_resolution_rate": 0.4429,
+        "selective_accuracy": 0.871,
+        "mean_cost_inr_per_patient": 2085.7,
+        "cost_saving_vs_universal_mri_pct": 82.62
+      },
+      "4. Universal Reflex MRI on Deferred": {
+        "auroc": 0.9454,
+        "brier": 0.1271,
+        "overall_coverage": 0.9143,
+        "singleton_resolution_rate": 0.5429,
+        "selective_accuracy": 0.8421,
+        "mean_cost_inr_per_patient": 6257.1,
+        "cost_saving_vs_universal_mri_pct": 47.86
+      },
+      "5. VoI-Guided Cost-Aware Routing (1 Test)": {
+        "auroc": 0.9588,
+        "brier": 0.1196,
+        "overall_coverage": 0.9429,
+        "singleton_resolution_rate": 0.4786,
+        "selective_accuracy": 0.8806,
+        "mean_cost_inr_per_patient": 3564.3,
+        "cost_saving_vs_universal_mri_pct": 70.3
+      },
+      "6. VoI-Guided Two-Step Escalation (Fluid -> MRI if Needed)": {
+        "auroc": 0.9522,
+        "brier": 0.1108,
+        "overall_coverage": 0.9143,
+        "singleton_resolution_rate": 0.5571,
+        "selective_accuracy": 0.8462,
+        "mean_cost_inr_per_patient": 7635.7,
+        "cost_saving_vs_universal_mri_pct": 36.37
+      }
+    },
+    "quantum_concentration_diagnostics": [
+      {
+        "n_qubits": 4,
+        "kernel_offdiag_mean": 0.05378496594091293,
+        "kernel_offdiag_var": 0.004895424606888417,
+        "local_z_grad_var": 0.009713935117950451,
+        "global_z_grad_var": 0.01735876576817332
+      },
+      {
+        "n_qubits": 6,
+        "kernel_offdiag_mean": 0.018165548409622288,
+        "kernel_offdiag_var": 0.0013956549812884692,
+        "local_z_grad_var": 0.0006702411908891291,
+        "global_z_grad_var": 0.0034313299029487786
+      },
+      {
+        "n_qubits": 8,
+        "kernel_offdiag_mean": 0.002806228546139064,
+        "kernel_offdiag_var": 3.1553743967843935e-05,
+        "local_z_grad_var": 0.00031077628982408207,
+        "global_z_grad_var": 0.0004854593145384789
+      },
+      {
+        "n_qubits": 10,
+        "kernel_offdiag_mean": 0.0008648585152333799,
+        "kernel_offdiag_var": 5.86753246738159e-06,
+        "local_z_grad_var": 5.8903658926069614e-05,
+        "global_z_grad_var": 0.000923545713119206
+      },
+      {
+        "n_qubits": 12,
+        "kernel_offdiag_mean": 0.00025347206687054933,
+        "kernel_offdiag_var": 1.9403378015683725e-07,
+        "local_z_grad_var": 1.038128959118049e-05,
+        "global_z_grad_var": 4.045673312432655e-05
+      }
+    ]
   }
 }
