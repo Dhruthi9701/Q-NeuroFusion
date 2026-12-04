@@ -1,0 +1,29 @@
+{
+  "framework_version": "Q-NeuroFusion v2.1 (Rigorous Equal-Budget & Ablation Edition)",
+  "python_version": "3.13.3 (tags/v3.13.3:6280bb5, Apr  8 2025, 14:47:33) [MSC v.1943 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26100-SP0",
+  "torch_version": "2.15.0+cpu",
+  "device": "cpu",
+  "total_runtime_seconds": 1958.69,
+  "shared_training_budget": {
+    "epochs": 26,
+    "batch_size": 32,
+    "learning_rate": 0.0018,
+    "optimizer": "AdamW (weight_decay=5e-4) + CosineAnnealingLR",
+    "calibration_fraction_of_dev_fold": 0.22,
+    "temperature_scaling": "L-BFGS post-hoc on calibration split (identical across neural baselines & Q-NeuroFusion)"
+  },
+  "split_sha256_digests": {
+    "real_oasis2_5fold": "286eb7cdc8c395a2",
+    "simulated_36m_pmci_5fold": "88c80ed4b811fdbc"
+  },
+  "target_definitions": {
+    "part_1_real_oasis2": "N=150 subjects (373 scans), pre-onset visits bounded <=36 months from baseline, CDR strictly masked (0.0) in inputs; endpoint: adjudicated clinical dementia (CDR >= 0.5).",
+    "part_2_simulated_mci": "Prospective MCI screening cohort observed in t in [0.0, 1.8] years (2-5 irregular visits); fixed prognostic endpoint: incident dementia conversion at tau = 3.0 years (36 months, sMCI vs pMCI)."
+  },
+  "exact_commands": [
+    "pytest -v",
+    "python scripts/run_full_benchmark.py",
+    "python scripts/generate_publication_figures.py"
+  ]
+}
